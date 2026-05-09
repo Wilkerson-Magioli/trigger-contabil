@@ -1,0 +1,227 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum TipoAcesso {
+  FUNCIONARIO
+  CLIENTE
+}
+
+enum StatusCliente {
+  ATIVO
+  INATIVO
+}
+
+enum StatusTarefa {
+  A_FAZER
+  EM_ANDAMENTO
+  CONCLUIDO
+}
+
+enum PrioridadeTarefa {
+  BAIXA
+  MEDIA
+  ALTA
+  URGENTE
+}
+
+enum StatusDocumento {
+  PENDENTE
+  ENVIADO
+  ATRASADO
+  ANALISADO
+  APROVADO
+  RECUSADO
+}
+
+enum TipoDocumento {
+  ENVIADO_PELO_CLIENTE
+  ENVIADO_PARA_CLIENTE
+  INTERNO
+}
+
+enum StatusFinanceiro {
+  RECEBIDO
+  A_RECEBER
+  ATRASADO
+  CANCELADO
+}
+
+enum TipoNotificacao {
+  PRAZO
+  FINANCEIRO
+  SISTEMA
+  DOCUMENTO
+  TAREFA
+}
+
+enum PublicoComunicado {
+  TODOS_CLIENTES
+  PESSOA_FISICA
+  EMPRESAS
+}
+
+enum StatusComunicado {
+  RASCUNHO
+  ENVIADO
+}
+
+enum StatusImportacao {
+  PROCESSANDO
+  CONCLUIDO
+  ERRO
+}
+
+enum TipoImportacao {
+  CLIENTES
+  DOCUMENTOS
+  FINANCEIRO
+  OUTROS
+}
+
+model Usuario {
+  id                  Int        @id @default(autoincrement())
+  nome                String
+  dataNascimento      DateTime?
+  cfc                 String?
+  email               String     @unique
+  senha               String
+  tipoAcesso          TipoAcesso
+  ativo               Boolean    @default(true)
+  criadoEm            DateTime   @default(now())
+  atualizadoEm        DateTime   @updatedAt
+
+  cliente             Cliente?
+  tarefasCriadas      Tarefa[]   @relation("TarefasCriadas")
+  tarefasResponsavel  Tarefa[]   @relation("TarefasResponsavel")
+  notificacoes        Notificacao[]
+  comunicados         Comunicado[]
+}
+
+model Cliente {
+  id                  Int           @id @default(autoincrement())
+  nome                String
+  email               String
+  telefone            String?
+  cnpj                String?       @unique
+  cpf                 String?       @unique
+
+  razaoSocial         String?
+  nomeFantasia        String?
+  atividadePrincipal  String?
+  naturezaJuridica    String?
+  porte               String?
+  situacaoCadastral   String?
+  dataSituacao        DateTime?
+
+  cep                 String?
+  logradouro          String?
+  numero              String?
+  complemento         String?
+  bairro              String?
+  municipio           String?
+  estado              String?
+
+  nicho               String?
+  regimeTributario    String?
+  status              StatusCliente @default(ATIVO)
+  usuarioId           Int?          @unique
+  criadoEm            DateTime      @default(now())
+  atualizadoEm        DateTime      @updatedAt
+
+  usuario             Usuario?      @relation(fields: [usuarioId], references: [id])
+  tarefas             Tarefa[]
+  documentos          Documento[]
+  financeiros         Financeiro[]
+  importacoes         Importacao[]
+}
+
+model Tarefa {
+  id             Int              @id @default(autoincrement())
+  titulo         String
+  descricao      String?
+  status         StatusTarefa     @default(A_FAZER)
+  prioridade     PrioridadeTarefa @default(MEDIA)
+  dataLimite     DateTime?
+  clienteId      Int?
+  criadoPorId    Int
+  responsavelId  Int?
+  criadoEm       DateTime         @default(now())
+  atualizadoEm   DateTime         @updatedAt
+
+  cliente        Cliente? @relation(fields: [clienteId], references: [id])
+  criadoPor      Usuario  @relation("TarefasCriadas", fields: [criadoPorId], references: [id])
+  responsavel    Usuario? @relation("TarefasResponsavel", fields: [responsavelId], references: [id])
+}
+
+model Documento {
+  id          Int      @id @default(autoincrement())
+  nome        String
+  arquivo     String
+  status      String   @default("PENDENTE")
+
+  clienteId   Int
+  cliente     Cliente @relation(fields: [clienteId], references: [id])
+
+  criadoEm    DateTime @default(now())
+}
+
+model Financeiro {
+  id           Int              @id @default(autoincrement())
+  descricao    String
+  documento    String?
+  valor        Decimal          @db.Decimal(10, 2)
+  vencimento   DateTime
+  pagamento    DateTime?
+  status       StatusFinanceiro @default(A_RECEBER)
+  clienteId    Int
+  criadoEm     DateTime         @default(now())
+  atualizadoEm DateTime         @updatedAt
+
+  cliente      Cliente @relation(fields: [clienteId], references: [id])
+}
+
+model Notificacao {
+  id           Int             @id @default(autoincrement())
+  tipo         TipoNotificacao
+  mensagem     String
+  emailDestino String?
+  lida         Boolean         @default(false)
+  enviadaEmail Boolean         @default(false)
+  usuarioId    Int?
+  criadoEm     DateTime        @default(now())
+
+  usuario      Usuario? @relation(fields: [usuarioId], references: [id])
+}
+
+model Comunicado {
+  id           Int               @id @default(autoincrement())
+  titulo       String
+  mensagem     String            @db.Text
+  publico      PublicoComunicado @default(TODOS_CLIENTES)
+  status       StatusComunicado  @default(RASCUNHO)
+  criadoPorId  Int
+  criadoEm     DateTime          @default(now())
+  enviadoEm    DateTime?
+
+  criadoPor    Usuario @relation(fields: [criadoPorId], references: [id])
+}
+
+model Importacao {
+  id           Int              @id @default(autoincrement())
+  nomeArquivo  String
+  caminho      String
+  tipo         TipoImportacao   @default(OUTROS)
+  status       StatusImportacao @default(PROCESSANDO)
+  erro         String?
+  origem       String?
+  clienteId    Int?
+  criadoEm     DateTime         @default(now())
+
+  cliente      Cliente? @relation(fields: [clienteId], references: [id])
+}
+

@@ -1,0 +1,129 @@
+import { Request, Response } from 'express';
+import { prisma } from '../prisma';
+
+export async function criarFinanceiro(req: Request, res: Response) {
+  try {
+    const financeiro = await prisma.financeiro.create({
+      data: {
+        descricao: req.body.descricao,
+        documento: req.body.documento,
+        valor: req.body.valor,
+        vencimento: new Date(req.body.vencimento),
+        pagamento: req.body.pagamento ? new Date(req.body.pagamento) : undefined,
+        status: req.body.status || 'A_RECEBER',
+        clienteId: req.body.clienteId
+      }
+    });
+
+    return res.status(201).json(financeiro);
+  } catch (error) {
+    return res.status(400).json({
+      erro: 'Erro ao criar registro financeiro.',
+      detalhes: error
+    });
+  }
+}
+
+export async function listarFinanceiro(req: Request, res: Response) {
+  const registros = await prisma.financeiro.findMany({
+    include: {
+      cliente: true
+    },
+    orderBy: {
+      vencimento: 'asc'
+    }
+  });
+
+  return res.json(registros);
+}
+
+export async function resumoFinanceiro(req: Request, res: Response) {
+  const recebido = await prisma.financeiro.aggregate({
+    _sum: { valor: true },
+    where: { status: 'RECEBIDO' }
+  });
+
+  const aReceber = await prisma.financeiro.aggregate({
+    _sum: { valor: true },
+    where: { status: 'A_RECEBER' }
+  });
+
+  const atrasado = await prisma.financeiro.aggregate({
+    _sum: { valor: true },
+    where: { status: 'ATRASADO' }
+  });
+
+  const recebidoValor = Number(recebido._sum.valor || 0);
+  const aReceberValor = Number(aReceber._sum.valor || 0);
+  const atrasadoValor = Number(atrasado._sum.valor || 0);
+
+  return res.json({
+    recebido: recebidoValor,
+    aReceber: aReceberValor,
+    atrasado: atrasadoValor,
+    total: recebidoValor + aReceberValor + atrasadoValor,
+    grafico: [
+      {
+        nome: 'Recebido',
+        valor: recebidoValor
+      },
+      {
+        nome: 'A receber',
+        valor: aReceberValor
+      },
+      {
+        nome: 'Atrasado',
+        valor: atrasadoValor
+      },
+      {
+        nome: 'Total',
+        valor: recebidoValor + aReceberValor + atrasadoValor
+      }
+    ]
+  });
+}
+
+export async function atualizarFinanceiro(req: Request, res: Response) {
+  try {
+    const id = Number(req.params.id);
+
+    const financeiro = await prisma.financeiro.update({
+      where: { id },
+      data: {
+        descricao: req.body.descricao,
+        documento: req.body.documento,
+        valor: req.body.valor,
+        vencimento: req.body.vencimento ? new Date(req.body.vencimento) : undefined,
+        pagamento: req.body.pagamento ? new Date(req.body.pagamento) : undefined,
+        status: req.body.status,
+        clienteId: req.body.clienteId
+      }
+    });
+
+    return res.json(financeiro);
+  } catch (error) {
+    return res.status(400).json({
+      erro: 'Erro ao atualizar registro financeiro.',
+      detalhes: error
+    });
+  }
+}
+
+export async function excluirFinanceiro(req: Request, res: Response) {
+  try {
+    const id = Number(req.params.id);
+
+    await prisma.financeiro.delete({
+      where: { id }
+    });
+
+    return res.json({
+      mensagem: 'Registro financeiro excluído com sucesso.'
+    });
+  } catch (error) {
+    return res.status(400).json({
+      erro: 'Erro ao excluir registro financeiro.',
+      detalhes: error
+    });
+  }
+}

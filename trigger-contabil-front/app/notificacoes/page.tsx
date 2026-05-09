@@ -6,73 +6,112 @@ import { Header } from "../../components/Header";
 import { apiFetch } from "../../services/api";
 
 type Notificacao = {
-  id: string;
+  id: number;
   tipo: string;
   mensagem: string;
-  data: string;
-  status: "Lida" | "Não lida";
+  emailDestino?: string | null;
+  enviadaEmail?: boolean;
+  lida: boolean;
+  criadoEm: string;
 };
 
-const notificacoesFallback: Notificacao[] = [
-  {
-    id: "1",
-    tipo: "Prazo",
-    mensagem: "Documento da ABC vence amanhã",
-    data: "19/04",
-    status: "Não lida",
-  },
-  {
-    id: "2",
-    tipo: "Financeiro",
-    mensagem: "Pagamento da ARBAS confirmado",
-    data: "18/04",
-    status: "Lida",
-  },
-  {
-    id: "3",
-    tipo: "Sistema",
-    mensagem: "Backup concluído com sucesso",
-    data: "20/04",
-    status: "Lida",
-  },
-];
+function corStatus(lida: boolean) {
+  return lida ? "text-green-600" : "text-yellow-600";
+}
 
-function corStatus(status: Notificacao["status"]) {
-  if (status === "Lida") return "text-green-600";
-  return "text-yellow-600";
+function formatarData(data?: string) {
+  if (!data) return "-";
+  return new Date(data).toLocaleDateString("pt-BR");
 }
 
 export default function NotificacoesPage() {
-  const [notificacoes, setNotificacoes] =
-    useState<Notificacao[]>(notificacoesFallback);
+  const [notificacoes, setNotificacoes] = useState<Notificacao[]>([]);
+  const [mostrarFormulario, setMostrarFormulario] = useState(false);
+  const [mensagemTela, setMensagemTela] = useState("");
+
+  const [tipo, setTipo] = useState("Sistema");
+  const [mensagem, setMensagem] = useState("");
+  const [emailDestino, setEmailDestino] = useState("");
+
+  async function carregarNotificacoes() {
+    try {
+      const data = await apiFetch("/notificacoes");
+      setNotificacoes(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error(error);
+      setMensagemTela("Erro ao carregar notificações.");
+      setNotificacoes([]);
+    }
+  }
 
   useEffect(() => {
-    apiFetch("/notificacoes")
-      .then((data) => {
-        if (!Array.isArray(data) || data.length === 0) {
-          setNotificacoes(notificacoesFallback);
-          return;
-        }
-
-        const notificacoesFormatadas: Notificacao[] = data.map((item) => ({
-          id: String(item.id),
-          tipo: item.tipo || item.titulo || "Sistema",
-          mensagem: item.mensagem || "-",
-          data: item.data || item.createdAt || "-",
-          status:
-            item.status === "Lida" ||
-            item.status === "LIDA" ||
-            item.lida === true
-              ? "Lida"
-              : "Não lida",
-        }));
-
-        setNotificacoes(notificacoesFormatadas);
-      })
-      .catch(() => {
-        setNotificacoes(notificacoesFallback);
-      });
+    carregarNotificacoes();
   }, []);
+
+  function limparFormulario() {
+    setTipo("Sistema");
+    setMensagem("");
+    setEmailDestino("");
+  }
+
+  async function criarNovaNotificacao(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    if (!tipo || !mensagem) {
+      setMensagemTela("Informe o tipo e a mensagem da notificação.");
+      return;
+    }
+
+    try {
+      await apiFetch("/notificacoes", {
+        method: "POST",
+        body: JSON.stringify({
+          tipo,
+          mensagem,
+          emailDestino: emailDestino || undefined,
+        }),
+      });
+
+      setMensagemTela("Notificação criada com sucesso.");
+      setMostrarFormulario(false);
+      limparFormulario();
+      await carregarNotificacoes();
+    } catch (error) {
+      console.error(error);
+      setMensagemTela("Erro ao criar notificação.");
+    }
+  }
+
+  async function marcarLida(id: number) {
+    try {
+      await apiFetch(`/notificacoes/${id}/lida`, {
+        method: "PATCH",
+      });
+
+      setMensagemTela("Notificação marcada como lida.");
+      await carregarNotificacoes();
+    } catch (error) {
+      console.error(error);
+      setMensagemTela("Erro ao marcar notificação como lida.");
+    }
+  }
+
+  async function excluirNotificacao(id: number) {
+    const confirmou = window.confirm("Deseja excluir esta notificação?");
+    if (!confirmou) return;
+
+    try {
+      await apiFetch(`/notificacoes/${id}`, {
+        method: "DELETE",
+      });
+
+      setMensagemTela("Notificação excluída com sucesso.");
+      await carregarNotificacoes();
+    } catch (error) {
+      console.error(error);
+      setMensagemTela("Erro ao excluir notificação.");
+    }
+  }
 
   return (
     <>
@@ -84,59 +123,163 @@ export default function NotificacoesPage() {
           subtitle="Acompanhamento de alertas e avisos do sistema"
         />
 
-        <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="mb-4 flex items-center justify-between border-b pb-4">
-            <h2 className="text-lg font-bold">Lista de notificações</h2>
-
-            <button className="rounded-md bg-[#172E49] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1F3F63]">
-              + Nova notificação
-            </button>
+        {mensagemTela && (
+          <div className="mb-5 rounded-md bg-[#F5F7FA] p-3 text-sm font-semibold text-[#172E49]">
+            {mensagemTela}
           </div>
+        )}
 
-          <table className="w-full text-center text-sm">
-            <thead>
-              <tr className="text-gray-600">
-                <th className="py-4">Tipo</th>
-                <th>Mensagem</th>
-                <th>Data</th>
-                <th>Status</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
+        {!mostrarFormulario ? (
+          <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+            <div className="mb-4 flex items-center justify-between border-b pb-4">
+              <h2 className="text-lg font-bold">Lista de notificações</h2>
 
-            <tbody>
-              {notificacoes.map((item) => (
-                <tr key={item.id} className="bg-gray-50 font-semibold">
-                  <td className="border-b-8 border-white py-4">
-                    {item.tipo}
-                  </td>
+              <button
+                type="button"
+                onClick={() => {
+                  limparFormulario();
+                  setMensagemTela("");
+                  setMostrarFormulario(true);
+                }}
+                className="rounded-md bg-[#172E49] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1F3F63]"
+              >
+                + Nova notificação
+              </button>
+            </div>
 
-                  <td className="border-b-8 border-white">
-                    {item.mensagem}
-                  </td>
-
-                  <td className="border-b-8 border-white">
-                    {item.data}
-                  </td>
-
-                  <td
-                    className={`border-b-8 border-white ${corStatus(
-                      item.status
-                    )}`}
-                  >
-                    {item.status}
-                  </td>
-
-                  <td className="border-b-8 border-white">
-                    <button className="font-semibold text-[#172E49] hover:underline">
-                      Ver
-                    </button>
-                  </td>
+            <table className="w-full text-center text-sm">
+              <thead>
+                <tr className="text-gray-600">
+                  <th className="py-4">Tipo</th>
+                  <th>Mensagem</th>
+                  <th>E-mail</th>
+                  <th>Data</th>
+                  <th>Status</th>
+                  <th>Ações</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+              </thead>
+
+              <tbody>
+                {notificacoes.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-gray-500">
+                      Nenhuma notificação cadastrada.
+                    </td>
+                  </tr>
+                ) : (
+                  notificacoes.map((item) => (
+                    <tr key={item.id} className="bg-gray-50 font-semibold">
+                      <td className="border-b-8 border-white py-4">
+                        {item.tipo}
+                      </td>
+
+                      <td className="border-b-8 border-white">
+                        {item.mensagem}
+                      </td>
+
+                      <td className="border-b-8 border-white">
+                        {item.emailDestino || "-"}
+                      </td>
+
+                      <td className="border-b-8 border-white">
+                        {formatarData(item.criadoEm)}
+                      </td>
+
+                      <td
+                        className={`border-b-8 border-white ${corStatus(
+                          item.lida
+                        )}`}
+                      >
+                        {item.lida ? "Lida" : "Não lida"}
+                      </td>
+
+                      <td className="border-b-8 border-white">
+                        <div className="flex justify-center gap-4">
+                          {!item.lida && (
+                            <button
+                              type="button"
+                              onClick={() => marcarLida(item.id)}
+                              className="font-semibold text-[#172E49] hover:underline"
+                            >
+                              Marcar lida
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => excluirNotificacao(item.id)}
+                            className="font-semibold text-red-600 hover:underline"
+                          >
+                            Excluir
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </section>
+        ) : (
+          <form
+            onSubmit={criarNovaNotificacao}
+            className="mx-auto max-w-[720px] rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+          >
+            <div className="mb-6 flex items-center justify-between border-b pb-4">
+              <h2 className="text-lg font-bold">Nova notificação</h2>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMostrarFormulario(false);
+                  limparFormulario();
+                  setMensagemTela("");
+                }}
+                className="rounded-md border border-[#172E49] px-5 py-2 text-sm font-semibold text-[#172E49] hover:bg-[#F5F7FA]"
+              >
+                Voltar
+              </button>
+            </div>
+
+            <label className="text-sm font-bold">Tipo</label>
+            <select
+              value={tipo}
+              onChange={(e) => setTipo(e.target.value)}
+              className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+            >
+              <option value="Sistema">Sistema</option>
+              <option value="Prazo">Prazo</option>
+              <option value="Financeiro">Financeiro</option>
+              <option value="Documento">Documento</option>
+              <option value="Cliente">Cliente</option>
+            </select>
+
+            <label className="text-sm font-bold">Mensagem</label>
+            <textarea
+              value={mensagem}
+              onChange={(e) => setMensagem(e.target.value)}
+              className="mb-4 mt-2 min-h-[120px] w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+              placeholder="Digite a mensagem da notificação"
+              required
+            />
+
+            <label className="text-sm font-bold">E-mail destino opcional</label>
+            <input
+              type="email"
+              value={emailDestino}
+              onChange={(e) => setEmailDestino(e.target.value)}
+              className="mb-5 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+              placeholder="cliente@email.com"
+            />
+
+            <button
+              type="submit"
+              className="w-full rounded-md bg-[#172E49] py-3 font-semibold text-white hover:bg-[#1F3F63]"
+            >
+              Salvar notificação
+            </button>
+          </form>
+        )}
       </main>
     </>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Sidebar } from "../../components/Sidebar";
 import { Header } from "../../components/Header";
 import { apiFetch } from "../../services/api";
@@ -8,39 +8,44 @@ import { apiFetch } from "../../services/api";
 type Historico = {
   id: string;
   arquivo: string;
+  cliente?: string;
   tipo: string;
   data: string;
   status: "Concluído" | "Processando" | "Erro";
+};
+
+type Cliente = {
+  id: number;
+  nome?: string;
+  razaoSocial?: string;
+  nomeFantasia?: string;
 };
 
 const historicoInicial: Historico[] = [
   {
     id: "1",
     arquivo: "clientes.csv",
-    tipo: "Clientes",
+    cliente: "-",
+    tipo: "Importação",
     data: "19/04/26",
     status: "Concluído",
   },
   {
     id: "2",
     arquivo: "documentos.xlsx",
-    tipo: "Documentos",
+    cliente: "-",
+    tipo: "Importação",
     data: "18/04/26",
     status: "Processando",
   },
   {
     id: "3",
     arquivo: "financeiro.csv",
-    tipo: "Financeiro",
+    cliente: "-",
+    tipo: "Importação",
     data: "17/04/26",
     status: "Erro",
   },
-];
-
-const clientes = [
-  "Empresa ABC Ltda.",
-  "ARBAS Ltda.",
-  "Top Brasil Ltda.",
 ];
 
 function corStatus(status: Historico["status"]) {
@@ -49,15 +54,43 @@ function corStatus(status: Historico["status"]) {
   return "text-red-600";
 }
 
+function nomeCliente(cliente: Cliente) {
+  return (
+    cliente.nome ||
+    cliente.razaoSocial ||
+    cliente.nomeFantasia ||
+    `Cliente ${cliente.id}`
+  );
+}
+
 export default function ArquivosPage() {
   const inputImportacaoRef = useRef<HTMLInputElement | null>(null);
   const inputExportacaoRef = useRef<HTMLInputElement | null>(null);
 
   const [arquivoImportacao, setArquivoImportacao] = useState<File | null>(null);
   const [arquivoExportacao, setArquivoExportacao] = useState<File | null>(null);
+
+  const [clientes, setClientes] = useState<Cliente[]>([]);
   const [clienteSelecionado, setClienteSelecionado] = useState("");
+
   const [mensagem, setMensagem] = useState("");
   const [historico, setHistorico] = useState<Historico[]>(historicoInicial);
+
+  useEffect(() => {
+    carregarClientes();
+  }, []);
+
+  async function carregarClientes() {
+    try {
+      const resposta = await apiFetch("/clientes");
+
+      if (Array.isArray(resposta)) {
+        setClientes(resposta);
+      }
+    } catch (error) {
+      console.error("Erro ao carregar clientes:", error);
+    }
+  }
 
   async function importarArquivo() {
     if (!arquivoImportacao) {
@@ -76,6 +109,7 @@ export default function ArquivosPage() {
     const novoItem: Historico = {
       id: String(Date.now()),
       arquivo: arquivoImportacao.name,
+      cliente: "-",
       tipo: identificarTipo(arquivoImportacao.name),
       data: new Date().toLocaleDateString("pt-BR"),
       status: "Concluído",
@@ -88,7 +122,7 @@ export default function ArquivosPage() {
 
   async function enviarParaCliente() {
     if (!clienteSelecionado) {
-      setMensagem("Selecione um cliente.");
+      setMensagem("Selecione um cliente ou a opção todos os clientes.");
       return;
     }
 
@@ -99,17 +133,34 @@ export default function ArquivosPage() {
 
     const formData = new FormData();
     formData.append("arquivo", arquivoExportacao);
-    formData.append("cliente", clienteSelecionado);
+
+    if (clienteSelecionado === "TODOS") {
+      formData.append("todosClientes", "true");
+    } else {
+      formData.append("clienteId", clienteSelecionado);
+    }
 
     await apiFetch("/arquivos/enviar-cliente", {
       method: "POST",
       body: formData,
     }).catch(() => null);
 
+    const cliente = clientes.find(
+      (item) => String(item.id) === clienteSelecionado
+    );
+
+    const nomeDestino =
+      clienteSelecionado === "TODOS"
+        ? "Todos os clientes"
+        : cliente
+        ? nomeCliente(cliente)
+        : "-";
+
     const novoItem: Historico = {
       id: String(Date.now()),
       arquivo: arquivoExportacao.name,
-      tipo: "Envio ao cliente",
+      cliente: nomeDestino,
+      tipo: "Exportação",
       data: new Date().toLocaleDateString("pt-BR"),
       status: "Concluído",
     };
@@ -117,15 +168,19 @@ export default function ArquivosPage() {
     setHistorico([novoItem, ...historico]);
     setArquivoExportacao(null);
     setClienteSelecionado("");
-    setMensagem("Arquivo enviado para o cliente com sucesso.");
+    setMensagem(
+      clienteSelecionado === "TODOS"
+        ? "Arquivo enviado para todos os clientes com sucesso."
+        : "Arquivo enviado para o cliente com sucesso."
+    );
   }
 
   function identificarTipo(nomeArquivo: string) {
     const nome = nomeArquivo.toLowerCase();
 
-    if (nome.includes("cliente")) return "Clientes";
-    if (nome.includes("documento")) return "Documentos";
-    if (nome.includes("financeiro")) return "Financeiro";
+    if (nome.includes("cliente")) return "Importação - Clientes";
+    if (nome.includes("documento")) return "Importação - Documentos";
+    if (nome.includes("financeiro")) return "Importação - Financeiro";
 
     return "Importação";
   }
@@ -145,6 +200,7 @@ export default function ArquivosPage() {
 
         <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
           <h2 className="text-lg font-bold">Importação de arquivos</h2>
+
           <p className="text-sm text-gray-600">
             Arraste um arquivo ou selecione para importar
           </p>
@@ -195,7 +251,7 @@ export default function ArquivosPage() {
           </h2>
 
           <p className="text-sm text-gray-600">
-            Selecione o cliente e envie documentos prontos
+            Selecione um cliente específico ou envie para todos os clientes
           </p>
 
           <div className="mt-5 border border-gray-200 p-5">
@@ -205,13 +261,15 @@ export default function ArquivosPage() {
               <select
                 value={clienteSelecionado}
                 onChange={(e) => setClienteSelecionado(e.target.value)}
-                className="w-[260px] rounded-md border border-gray-500 px-4 py-3 text-sm outline-none focus:border-[#172E49]"
+                className="w-[300px] rounded-md border border-gray-500 px-4 py-3 text-sm outline-none focus:border-[#172E49]"
               >
                 <option value="">Selecione o cliente</option>
 
+                <option value="TODOS">Enviar para todos os clientes</option>
+
                 {clientes.map((cliente) => (
-                  <option key={cliente} value={cliente}>
-                    {cliente}
+                  <option key={cliente.id} value={cliente.id}>
+                    {nomeCliente(cliente)}
                   </option>
                 ))}
               </select>
@@ -251,15 +309,17 @@ export default function ArquivosPage() {
         </section>
 
         <section className="mt-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-bold">Histórico de importações</h2>
+          <h2 className="text-lg font-bold">Histórico de movimentações</h2>
+
           <p className="mb-5 text-sm text-gray-600">
-            Acompanhe o status dos arquivos importados
+            Acompanhe os arquivos importados e enviados aos clientes
           </p>
 
           <table className="w-full text-center text-sm">
             <thead>
               <tr className="bg-gray-200 text-gray-700">
                 <th className="py-4">Arquivo</th>
+                <th>Cliente</th>
                 <th>Tipo</th>
                 <th>Data</th>
                 <th>Status</th>
@@ -275,12 +335,12 @@ export default function ArquivosPage() {
                   </td>
 
                   <td className="border-b-8 border-white">
-                    {item.tipo}
+                    {item.cliente || "-"}
                   </td>
 
-                  <td className="border-b-8 border-white">
-                    {item.data}
-                  </td>
+                  <td className="border-b-8 border-white">{item.tipo}</td>
+
+                  <td className="border-b-8 border-white">{item.data}</td>
 
                   <td
                     className={`border-b-8 border-white ${corStatus(

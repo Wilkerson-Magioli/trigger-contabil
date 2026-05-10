@@ -1,5 +1,9 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
+if (!API_URL) {
+  throw new Error("NEXT_PUBLIC_API_URL não foi definida no .env.local");
+}
+
 export async function apiFetch(endpoint: string, options: RequestInit = {}) {
   const token =
     typeof window !== "undefined" ? localStorage.getItem("token") : null;
@@ -22,4 +26,17 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
   }
 
   return data;
+}
+
+export function salvarToken(token: string) {
+  localStorage.setItem("token", token);
+}
+
+export function buscarToken() {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem("token");
+}
+
+export function removerToken() {
+  localStorage.removeItem("token");
 }

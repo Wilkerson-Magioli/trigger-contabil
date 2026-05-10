@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import { prisma } from '../prisma';
 import { AuthRequest } from '../middlewares/authMiddleware';
-import { sendEmail } from '../services/emailService';
+import { enviarNotificacao } from '../services/notificacaoService';
 
 export async function criarTarefa(req: AuthRequest, res: Response) {
   try {
@@ -11,11 +11,9 @@ export async function criarTarefa(req: AuthRequest, res: Response) {
         descricao: req.body.descricao,
         status: req.body.status || 'A_FAZER',
         prioridade: req.body.prioridade || 'MEDIA',
-        dataLimite: req.body.dataLimite
-          ? new Date(req.body.dataLimite)
-          : undefined,
-        clienteId: req.body.clienteId,
-        responsavelId: req.body.responsavelId,
+        dataLimite: req.body.dataLimite ? new Date(req.body.dataLimite) : undefined,
+        clienteId: req.body.clienteId ? Number(req.body.clienteId) : undefined,
+        responsavelId: req.body.responsavelId ? Number(req.body.responsavelId) : undefined,
         criadoPorId: req.usuario!.id
       },
       include: {
@@ -25,15 +23,11 @@ export async function criarTarefa(req: AuthRequest, res: Response) {
     });
 
     if (tarefa.responsavel?.email) {
-      await sendEmail({
-        to: tarefa.responsavel.email,
-        subject: `Nova tarefa atribuída: ${tarefa.titulo}`,
-        text: `Você recebeu uma nova tarefa no Trigger Contábil: ${tarefa.titulo}`,
-        html: `
-          <h2>Nova tarefa atribuída</h2>
-          <p><strong>${tarefa.titulo}</strong></p>
-          <p>${tarefa.descricao || ''}</p>
-        `
+      await enviarNotificacao({
+        email: tarefa.responsavel.email,
+        nome: tarefa.responsavel.nome,
+        titulo: `Nova tarefa atribuída: ${tarefa.titulo}`,
+        mensagem: `Você recebeu uma nova tarefa no Trigger Contábil: ${tarefa.titulo}.`
       });
     }
 
@@ -47,52 +41,62 @@ export async function criarTarefa(req: AuthRequest, res: Response) {
 }
 
 export async function listarTarefas(req: AuthRequest, res: Response) {
-  const tarefas = await prisma.tarefa.findMany({
-    include: {
-      cliente: true,
-      responsavel: true,
-      criadoPor: true
-    },
-    orderBy: {
-      criadoEm: 'desc'
-    }
-  });
+  try {
+    const tarefas = await prisma.tarefa.findMany({
+      include: {
+        cliente: true,
+        responsavel: true,
+        criadoPor: true
+      },
+      orderBy: {
+        criadoEm: 'desc'
+      }
+    });
 
-  return res.json(tarefas);
+    return res.json(tarefas);
+  } catch (error) {
+    return res.status(400).json({
+      erro: 'Erro ao listar tarefas.',
+      detalhes: error
+    });
+  }
 }
 
 export async function listarKanban(req: AuthRequest, res: Response) {
-  const tarefas = await prisma.tarefa.findMany({
-    include: {
-      cliente: true,
-      responsavel: true
-    },
-    orderBy: {
-      criadoEm: 'desc'
-    }
-  });
+  try {
+    const tarefas = await prisma.tarefa.findMany({
+      include: {
+        cliente: true,
+        responsavel: true
+      },
+      orderBy: {
+        criadoEm: 'desc'
+      }
+    });
 
-  return res.json({
-    aFazer: tarefas.filter(
-      (tarefa) => tarefa.status === 'A_FAZER'
-    ),
-
-    emAndamento: tarefas.filter(
-      (tarefa) => tarefa.status === 'EM_ANDAMENTO'
-    ),
-
-    concluido: tarefas.filter(
-      (tarefa) => tarefa.status === 'CONCLUIDO'
-    )
-  });
+    return res.json({
+      aFazer: tarefas.filter((tarefa) => tarefa.status === 'A_FAZER'),
+      emAndamento: tarefas.filter((tarefa) => tarefa.status === 'EM_ANDAMENTO'),
+      concluido: tarefas.filter((tarefa) => tarefa.status === 'CONCLUIDO')
+    });
+  } catch (error) {
+    return res.status(400).json({
+      erro: 'Erro ao listar Kanban.',
+      detalhes: error
+    });
+  }
 }
 
-export async function atualizarTarefa(
-  req: AuthRequest,
-  res: Response
-) {
+export async function atualizarTarefa(req: AuthRequest, res: Response) {
   try {
     const id = Number(req.params.id);
+
+    const tarefaAntes = await prisma.tarefa.findUnique({
+      where: { id },
+      include: {
+        responsavel: true
+      }
+    });
 
     const tarefa = await prisma.tarefa.update({
       where: { id },
@@ -101,13 +105,26 @@ export async function atualizarTarefa(
         descricao: req.body.descricao,
         status: req.body.status,
         prioridade: req.body.prioridade,
-        dataLimite: req.body.dataLimite
-          ? new Date(req.body.dataLimite)
-          : undefined,
-        clienteId: req.body.clienteId,
-        responsavelId: req.body.responsavelId
+        dataLimite: req.body.dataLimite ? new Date(req.body.dataLimite) : undefined,
+        clienteId: req.body.clienteId ? Number(req.body.clienteId) : undefined,
+        responsavelId: req.body.responsavelId ? Number(req.body.responsavelId) : undefined
+      },
+      include: {
+        responsavel: true
       }
     });
+
+    if (
+      tarefa.responsavel?.email &&
+      tarefaAntes?.responsavelId !== tarefa.responsavelId
+    ) {
+      await enviarNotificacao({
+        email: tarefa.responsavel.email,
+        nome: tarefa.responsavel.nome,
+        titulo: `Tarefa atribuída a você: ${tarefa.titulo}`,
+        mensagem: `A tarefa "${tarefa.titulo}" foi atribuída a você no Trigger Contábil.`
+      });
+    }
 
     return res.json(tarefa);
   } catch (error) {
@@ -118,10 +135,7 @@ export async function atualizarTarefa(
   }
 }
 
-export async function moverTarefa(
-  req: AuthRequest,
-  res: Response
-) {
+export async function moverTarefa(req: AuthRequest, res: Response) {
   try {
     const id = Number(req.params.id);
 
@@ -129,8 +143,20 @@ export async function moverTarefa(
       where: { id },
       data: {
         status: req.body.status
+      },
+      include: {
+        responsavel: true
       }
     });
+
+    if (tarefa.responsavel?.email) {
+      await enviarNotificacao({
+        email: tarefa.responsavel.email,
+        nome: tarefa.responsavel.nome,
+        titulo: `Status da tarefa atualizado: ${tarefa.titulo}`,
+        mensagem: `A tarefa "${tarefa.titulo}" foi movida para o status ${tarefa.status}.`
+      });
+    }
 
     return res.json(tarefa);
   } catch (error) {
@@ -141,10 +167,7 @@ export async function moverTarefa(
   }
 }
 
-export async function excluirTarefa(
-  req: AuthRequest,
-  res: Response
-) {
+export async function excluirTarefa(req: AuthRequest, res: Response) {
   try {
     const id = Number(req.params.id);
 

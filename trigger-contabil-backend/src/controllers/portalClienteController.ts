@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import { prisma } from '../prisma';
 import { AuthRequest } from '../middlewares/authMiddleware';
-import { sendEmail } from '../services/emailService';
+import { enviarNotificacao } from '../services/notificacaoService';
 
 async function buscarClienteLogado(usuarioId: number) {
   return prisma.cliente.findUnique({
@@ -12,42 +12,49 @@ async function buscarClienteLogado(usuarioId: number) {
 }
 
 export async function dashboardCliente(req: AuthRequest, res: Response) {
-  const cliente = await buscarClienteLogado(req.usuario!.id);
+  try {
+    const cliente = await buscarClienteLogado(req.usuario!.id);
 
-  if (!cliente) {
-    return res.status(404).json({
-      erro: 'Cliente não encontrado para este usuário.'
+    if (!cliente) {
+      return res.status(404).json({
+        erro: 'Cliente não encontrado para este usuário.'
+      });
+    }
+
+    const pendencias = await prisma.documento.findMany({
+      where: {
+        clienteId: cliente.id,
+        status: {
+          in: ['PENDENTE', 'ATRASADO']
+        }
+      },
+      orderBy: {
+        vencimento: 'asc'
+      }
+    });
+
+    const documentosRecentes = await prisma.documento.findMany({
+      where: {
+        clienteId: cliente.id,
+        tipo: 'ENVIADO_PARA_CLIENTE'
+      },
+      take: 5,
+      orderBy: {
+        criadoEm: 'desc'
+      }
+    });
+
+    return res.json({
+      cliente,
+      pendencias,
+      documentosRecentes
+    });
+  } catch (error) {
+    return res.status(400).json({
+      erro: 'Erro ao carregar dashboard do cliente.',
+      detalhes: error
     });
   }
-
-  const pendencias = await prisma.documento.findMany({
-    where: {
-      clienteId: cliente.id,
-      status: {
-        in: ['PENDENTE', 'ATRASADO']
-      }
-    },
-    orderBy: {
-      vencimento: 'asc'
-    }
-  });
-
-  const documentosRecentes = await prisma.documento.findMany({
-    where: {
-      clienteId: cliente.id,
-      tipo: 'ENVIADO_PARA_CLIENTE'
-    },
-    take: 5,
-    orderBy: {
-      criadoEm: 'desc'
-    }
-  });
-
-  return res.json({
-    cliente,
-    pendencias,
-    documentosRecentes
-  });
 }
 
 export async function enviarDocumentoAoEscritorio(req: AuthRequest, res: Response) {
@@ -87,11 +94,11 @@ export async function enviarDocumentoAoEscritorio(req: AuthRequest, res: Respons
     });
 
     for (const funcionario of funcionarios) {
-      await sendEmail({
-        to: funcionario.email,
-        subject: `Cliente enviou documento: ${cliente.nome}`,
-        text: `O cliente ${cliente.nome} enviou o documento ${documento.nome}.`,
-        html: `<h2>Documento recebido</h2><p>Cliente: ${cliente.nome}</p><p>Documento: ${documento.nome}</p>`
+      await enviarNotificacao({
+        email: funcionario.email,
+        nome: funcionario.nome,
+        titulo: `Cliente enviou documento: ${cliente.nome}`,
+        mensagem: `O cliente ${cliente.nome} enviou o documento ${documento.nome} pelo Portal do Cliente.`
       });
     }
 

@@ -66,52 +66,50 @@ export default function DashboardPage() {
   });
 
   const [loading, setLoading] = useState(true);
+  const [erro, setErro] = useState("");
 
   async function carregarDashboard() {
     try {
+      setLoading(true);
+      setErro("");
+
       const data = await apiFetch("/dashboard/resumo");
 
       setCardsResumo({
-        clientesCadastrados:
-          data?.cards?.clientesCadastrados || 0,
-
-        clientesAtivos:
-          data?.cards?.clientesAtivos || 0,
-
-        tarefasAbertas:
-          data?.cards?.tarefasAbertas || 0,
-
-        tarefasConcluidas:
-          data?.cards?.tarefasConcluidas || 0,
+        clientesCadastrados: data?.cards?.clientesCadastrados || 0,
+        clientesAtivos: data?.cards?.clientesAtivos || 0,
+        tarefasAbertas: data?.cards?.tarefasAbertas || 0,
+        tarefasConcluidas: data?.cards?.tarefasConcluidas || 0,
       });
 
-      const clientesApi = Array.isArray(
-        data?.clientesRecentes
-      )
+      const clientesApi = Array.isArray(data?.clientesRecentes)
         ? data.clientesRecentes
         : [];
 
-      const clientesFormatados: Cliente[] =
-        clientesApi.map((item: any) => ({
-          id: String(item.id),
-
-          nome:
-            item.nome ||
-            item.razaoSocial ||
-            item.nomeFantasia ||
-            "Cliente",
-
-          status:
-            item.status === "INATIVO" ||
-            item.status === "Inativo" ||
-            item.ativo === false
-              ? "Inativo"
-              : "Ativo",
-        }));
+      const clientesFormatados: Cliente[] = clientesApi.map((item: any) => ({
+        id: String(item.id),
+        nome:
+          item.nome ||
+          item.razaoSocial ||
+          item.nomeFantasia ||
+          "Cliente",
+        status:
+          item.status === "INATIVO" ||
+          item.status === "Inativo" ||
+          item.ativo === false
+            ? "Inativo"
+            : "Ativo",
+      }));
 
       setClientes(clientesFormatados);
     } catch (error) {
       console.error("Erro ao carregar dashboard:", error);
+
+      setErro(
+        error instanceof Error
+          ? error.message
+          : "Erro ao carregar dashboard"
+      );
     } finally {
       setLoading(false);
     }
@@ -124,39 +122,28 @@ export default function DashboardPage() {
   const cards: CardResumo[] = [
     {
       label: "Clientes cadastrados",
-      value: loading
-        ? "..."
-        : cardsResumo.clientesCadastrados,
+      value: loading ? "..." : cardsResumo.clientesCadastrados,
       color: "text-[#172E49]",
       bg: "bg-blue-50",
       border: "border-blue-200",
     },
-
     {
       label: "Clientes ativos",
-      value: loading
-        ? "..."
-        : cardsResumo.clientesAtivos,
+      value: loading ? "..." : cardsResumo.clientesAtivos,
       color: "text-green-700",
       bg: "bg-green-50",
       border: "border-green-200",
     },
-
     {
       label: "Tarefas abertas",
-      value: loading
-        ? "..."
-        : cardsResumo.tarefasAbertas,
+      value: loading ? "..." : cardsResumo.tarefasAbertas,
       color: "text-yellow-700",
       bg: "bg-yellow-50",
       border: "border-yellow-200",
     },
-
     {
       label: "Tarefas concluídas",
-      value: loading
-        ? "..."
-        : cardsResumo.tarefasConcluidas,
+      value: loading ? "..." : cardsResumo.tarefasConcluidas,
       color: "text-red-700",
       bg: "bg-red-50",
       border: "border-red-200",
@@ -169,19 +156,16 @@ export default function DashboardPage() {
       valor: cardsResumo.clientesCadastrados,
       cor: "#172E49",
     },
-
     {
       nome: "Ativos",
       valor: cardsResumo.clientesAtivos,
       cor: "#22C55E",
     },
-
     {
       nome: "Abertas",
       valor: cardsResumo.tarefasAbertas,
       cor: "#EAB308",
     },
-
     {
       nome: "Concluídas",
       valor: cardsResumo.tarefasConcluidas,
@@ -198,6 +182,22 @@ export default function DashboardPage() {
           title="Dashboard"
           subtitle="Visão geral do sistema"
         />
+
+        {erro && (
+          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+            {erro}
+          </div>
+        )}
+
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-[#172E49]">
+            Bem-vindo ao Trigger Contábil
+          </h1>
+
+          <p className="mt-2 text-gray-600">
+            Gerencie clientes, documentos, tarefas e financeiro em um único sistema.
+          </p>
+        </div>
 
         <section className="grid grid-cols-4 gap-5">
           {cards.map((card) => (
@@ -219,8 +219,7 @@ export default function DashboardPage() {
             </h2>
 
             <p className="mt-1 text-sm text-gray-500">
-              Clientes e tarefas cadastradas no Trigger
-              Contábil
+              Clientes e tarefas cadastradas no Trigger Contábil
             </p>
           </div>
 
@@ -228,22 +227,13 @@ export default function DashboardPage() {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={graficoData}>
                 <CartesianGrid strokeDasharray="3 3" />
-
                 <XAxis dataKey="nome" />
-
                 <YAxis allowDecimals={false} />
-
                 <Tooltip />
 
-                <Bar
-                  dataKey="valor"
-                  radius={[8, 8, 0, 0]}
-                >
+                <Bar dataKey="valor" radius={[8, 8, 0, 0]}>
                   {graficoData.map((item) => (
-                    <Cell
-                      key={item.nome}
-                      fill={item.cor}
-                    />
+                    <Cell key={item.nome} fill={item.cor} />
                   ))}
                 </Bar>
               </BarChart>
@@ -269,44 +259,44 @@ export default function DashboardPage() {
             <thead>
               <tr className="text-gray-600">
                 <th className="py-4">Cliente</th>
-
                 <th>Status</th>
               </tr>
             </thead>
 
             <tbody>
-              {clientes.length === 0 ? (
+              {loading ? (
                 <tr>
-                  <td
-                    colSpan={2}
-                    className="py-8 text-gray-500"
-                  >
+                  <td colSpan={2} className="py-8 text-gray-500">
+                    Carregando clientes...
+                  </td>
+                </tr>
+              ) : clientes.length === 0 ? (
+                <tr>
+                  <td colSpan={2} className="py-8 text-gray-500">
                     Nenhum cliente recente.
                   </td>
                 </tr>
               ) : (
-                clientes
-                  .slice(0, 5)
-                  .map((cliente) => (
-                    <tr
-                      key={cliente.id}
-                      className="bg-gray-50 font-semibold"
-                    >
-                      <td className="border-b-8 border-white py-4">
-                        {cliente.nome}
-                      </td>
+                clientes.slice(0, 5).map((cliente) => (
+                  <tr
+                    key={cliente.id}
+                    className="bg-gray-50 font-semibold"
+                  >
+                    <td className="border-b-8 border-white py-4">
+                      {cliente.nome}
+                    </td>
 
-                      <td
-                        className={`border-b-8 border-white ${
-                          cliente.status === "Ativo"
-                            ? "text-green-600"
-                            : "text-yellow-600"
-                        }`}
-                      >
-                        {cliente.status}
-                      </td>
-                    </tr>
-                  ))
+                    <td
+                      className={`border-b-8 border-white ${
+                        cliente.status === "Ativo"
+                          ? "text-green-600"
+                          : "text-yellow-600"
+                      }`}
+                    >
+                      {cliente.status}
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>

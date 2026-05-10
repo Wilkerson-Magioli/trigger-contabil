@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch } from "../../services/api";
+import { apiFetch, salvarToken } from "../../services/api";
 
 type Perfil = "FUNCIONARIO" | "CLIENTE";
 
@@ -13,11 +13,13 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState("");
+  const [carregando, setCarregando] = useState(false);
 
   async function entrar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     setErro("");
+    setCarregando(true);
 
     try {
       const data = await apiFetch("/auth/login", {
@@ -29,29 +31,25 @@ export default function LoginPage() {
         }),
       });
 
-      localStorage.setItem("token", data.token);
+      salvarToken(data.token);
+      localStorage.setItem("usuario", JSON.stringify(data.usuario));
 
-      localStorage.setItem(
-        "usuario",
-        JSON.stringify(data.usuario)
-      );
-
-      if (data.usuario?.tipoAcesso === "CLIENTE" || perfil === "CLIENTE") {
+      if (data.usuario?.tipoAcesso === "CLIENTE") {
         router.push("/portal-cliente/dashboard");
       } else {
         router.push("/dashboard");
       }
     } catch (error) {
       setErro(
-        error instanceof Error
-          ? error.message
-          : "Erro ao fazer login"
+        error instanceof Error ? error.message : "Erro ao fazer login"
       );
+    } finally {
+      setCarregando(false);
     }
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#F5F7FA]">
+    <main className="flex min-h-screen items-center justify-center bg-[#F5F7FA] px-4">
       <form
         onSubmit={entrar}
         className="w-full max-w-[480px] rounded-xl border border-gray-200 bg-white p-8 shadow-md"
@@ -103,7 +101,7 @@ export default function LoginPage() {
         </div>
 
         {erro && (
-          <p className="mb-4 text-center text-sm text-red-600">
+          <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-center text-sm text-red-600">
             {erro}
           </p>
         )}
@@ -115,6 +113,7 @@ export default function LoginPage() {
           placeholder="usuario@empresa.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
+          required
           className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 text-center outline-none focus:border-[#172E49]"
         />
 
@@ -125,14 +124,16 @@ export default function LoginPage() {
           placeholder="********"
           value={senha}
           onChange={(e) => setSenha(e.target.value)}
+          required
           className="mb-5 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 text-center outline-none focus:border-[#172E49]"
         />
 
         <button
           type="submit"
-          className="w-full rounded-md bg-[#172E49] py-3 font-semibold text-white transition hover:bg-[#1F3F63]"
+          disabled={carregando}
+          className="w-full rounded-md bg-[#172E49] py-3 font-semibold text-white transition hover:bg-[#1F3F63] disabled:cursor-not-allowed disabled:opacity-70"
         >
-          Entrar
+          {carregando ? "Entrando..." : "Entrar"}
         </button>
 
         <p className="mt-5 text-center text-sm">

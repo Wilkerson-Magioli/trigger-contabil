@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { prisma } from '../prisma';
+import { enviarNotificacao } from '../services/notificacaoService';
 
 function criarData(data?: string) {
   if (!data) return undefined;
@@ -16,6 +17,13 @@ function normalizarValor(valor: any) {
   return Number(valorTratado);
 }
 
+function formatarValor(valor: number) {
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL'
+  }).format(valor);
+}
+
 export async function criarFinanceiro(req: Request, res: Response) {
   try {
     const financeiro = await prisma.financeiro.create({
@@ -24,9 +32,7 @@ export async function criarFinanceiro(req: Request, res: Response) {
         documento: req.body.documento,
         valor: normalizarValor(req.body.valor),
         vencimento: criarData(req.body.vencimento)!,
-        pagamento: req.body.pagamento
-          ? criarData(req.body.pagamento)
-          : undefined,
+        pagamento: req.body.pagamento ? criarData(req.body.pagamento) : undefined,
         status: req.body.status || 'A_RECEBER',
         clienteId: Number(req.body.clienteId)
       },
@@ -34,6 +40,15 @@ export async function criarFinanceiro(req: Request, res: Response) {
         cliente: true
       }
     });
+
+    if (financeiro.cliente?.email) {
+      await enviarNotificacao({
+        email: financeiro.cliente.email,
+        nome: financeiro.cliente.nome,
+        titulo: `Novo lançamento financeiro: ${financeiro.descricao}`,
+        mensagem: `Um novo lançamento financeiro foi registrado para você no Trigger Contábil. Valor: ${formatarValor(Number(financeiro.valor))}. Status: ${financeiro.status}.`
+      });
+    }
 
     return res.status(201).json(financeiro);
   } catch (error) {
@@ -140,24 +155,25 @@ export async function atualizarFinanceiro(req: Request, res: Response) {
       data: {
         descricao: req.body.descricao,
         documento: req.body.documento,
-        valor: req.body.valor
-          ? normalizarValor(req.body.valor)
-          : undefined,
-        vencimento: req.body.vencimento
-          ? criarData(req.body.vencimento)
-          : undefined,
-        pagamento: req.body.pagamento
-          ? criarData(req.body.pagamento)
-          : undefined,
+        valor: req.body.valor ? normalizarValor(req.body.valor) : undefined,
+        vencimento: req.body.vencimento ? criarData(req.body.vencimento) : undefined,
+        pagamento: req.body.pagamento ? criarData(req.body.pagamento) : undefined,
         status: req.body.status,
-        clienteId: req.body.clienteId
-          ? Number(req.body.clienteId)
-          : undefined
+        clienteId: req.body.clienteId ? Number(req.body.clienteId) : undefined
       },
       include: {
         cliente: true
       }
     });
+
+    if (financeiro.cliente?.email) {
+      await enviarNotificacao({
+        email: financeiro.cliente.email,
+        nome: financeiro.cliente.nome,
+        titulo: `Lançamento financeiro atualizado: ${financeiro.descricao}`,
+        mensagem: `Um lançamento financeiro foi atualizado no Trigger Contábil. Valor: ${formatarValor(Number(financeiro.valor))}. Status atual: ${financeiro.status}.`
+      });
+    }
 
     return res.json(financeiro);
   } catch (error) {

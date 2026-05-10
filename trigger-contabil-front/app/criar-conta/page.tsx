@@ -10,16 +10,22 @@ export default function CriarContaPage() {
   const router = useRouter();
 
   const [perfil, setPerfil] = useState<Perfil>("CLIENTE");
+
   const [nome, setNome] = useState("");
   const [dataNascimento, setDataNascimento] = useState("");
   const [cfc, setCfc] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [confirmarSenha, setConfirmarSenha] = useState("");
-  const [erro, setErro] = useState("");
 
-  async function criarConta(e: React.FormEvent<HTMLFormElement>) {
+  const [erro, setErro] = useState("");
+  const [carregando, setCarregando] = useState(false);
+
+  async function criarConta(
+    e: React.FormEvent<HTMLFormElement>
+  ) {
     e.preventDefault();
+
     setErro("");
 
     if (senha !== confirmarSenha) {
@@ -27,7 +33,14 @@ export default function CriarContaPage() {
       return;
     }
 
+    if (senha.length < 6) {
+      setErro("A senha deve ter no mínimo 6 caracteres.");
+      return;
+    }
+
     try {
+      setCarregando(true);
+
       await apiFetch("/auth/criar-conta", {
         method: "POST",
         body: JSON.stringify({
@@ -36,7 +49,7 @@ export default function CriarContaPage() {
           cfc,
           email,
           senha,
-          perfil,
+          tipoAcesso: perfil,
         }),
       });
 
@@ -47,18 +60,30 @@ export default function CriarContaPage() {
           ? error.message
           : "Erro ao criar conta"
       );
+    } finally {
+      setCarregando(false);
     }
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#F5F7FA]">
+    <main className="flex min-h-screen items-center justify-center bg-[#F5F7FA] px-4">
       <form
         onSubmit={criarConta}
-        className="w-full max-w-[480px] rounded-xl border border-gray-200 bg-white p-8 shadow-md"
+        className="w-full max-w-[500px] rounded-xl border border-gray-200 bg-white p-8 shadow-md"
       >
-        <h1 className="text-center text-2xl font-bold">
+        <div className="mb-8 text-center">
+          <h1 className="text-4xl font-bold text-[#172E49]">
+            Trigger.
+          </h1>
+
+          <p className="text-xs font-semibold text-[#172E49]">
+            Contábil
+          </p>
+        </div>
+
+        <h2 className="text-center text-2xl font-bold">
           Criar conta
-        </h1>
+        </h2>
 
         <p className="mb-5 mt-3 text-center text-sm text-gray-600">
           Preencha seus dados para acessar o sistema
@@ -93,37 +118,52 @@ export default function CriarContaPage() {
         </div>
 
         {erro && (
-          <p className="mb-4 text-center text-sm text-red-600">
+          <div className="mb-4 rounded-md bg-red-50 px-4 py-3 text-sm text-red-600">
             {erro}
-          </p>
+          </div>
         )}
 
-        <label className="text-sm font-bold">Nome completo</label>
+        <label className="text-sm font-bold">
+          Nome completo
+        </label>
+
         <input
+          required
           className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
           value={nome}
           onChange={(e) => setNome(e.target.value)}
         />
 
-        <label className="text-sm font-bold">Data de nascimento</label>
+        <label className="text-sm font-bold">
+          Data de nascimento
+        </label>
+
         <input
-          className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 text-center outline-none focus:border-[#172E49]"
-          placeholder="DD/MM/AA"
+          type="date"
+          required
+          className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
           value={dataNascimento}
           onChange={(e) => setDataNascimento(e.target.value)}
         />
 
-        <label className="text-sm font-bold">
-          CFC / Registro do contador
-        </label>
-        <input
-          className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
-          value={cfc}
-          onChange={(e) => setCfc(e.target.value)}
-        />
+        {perfil === "FUNCIONARIO" && (
+          <>
+            <label className="text-sm font-bold">
+              CFC / Registro do contador
+            </label>
+
+            <input
+              className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+              value={cfc}
+              onChange={(e) => setCfc(e.target.value)}
+            />
+          </>
+        )}
 
         <label className="text-sm font-bold">E-mail</label>
+
         <input
+          required
           type="email"
           className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 text-center outline-none focus:border-[#172E49]"
           placeholder="usuario@empresa.com"
@@ -132,7 +172,9 @@ export default function CriarContaPage() {
         />
 
         <label className="text-sm font-bold">Senha</label>
+
         <input
+          required
           type="password"
           className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 text-center outline-none focus:border-[#172E49]"
           placeholder="******"
@@ -140,8 +182,12 @@ export default function CriarContaPage() {
           onChange={(e) => setSenha(e.target.value)}
         />
 
-        <label className="text-sm font-bold">Confirmar senha</label>
+        <label className="text-sm font-bold">
+          Confirmar senha
+        </label>
+
         <input
+          required
           type="password"
           className="mb-5 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 text-center outline-none focus:border-[#172E49]"
           placeholder="******"
@@ -151,14 +197,18 @@ export default function CriarContaPage() {
 
         <button
           type="submit"
-          className="w-full rounded-md bg-[#172E49] py-3 font-semibold text-white hover:bg-[#1F3F63]"
+          disabled={carregando}
+          className="w-full rounded-md bg-[#172E49] py-3 font-semibold text-white transition hover:bg-[#1F3F63] disabled:cursor-not-allowed disabled:opacity-70"
         >
-          Criar conta
+          {carregando ? "Criando conta..." : "Criar conta"}
         </button>
 
         <p className="mt-5 text-center text-sm">
           Já possui conta?{" "}
-          <a href="/login" className="font-semibold text-[#172E49]">
+          <a
+            href="/login"
+            className="font-semibold text-[#172E49]"
+          >
             Entrar
           </a>
         </p>

@@ -45,7 +45,13 @@ router.get('/', async (req, res) => {
 
 router.post('/', upload.single('arquivo'), async (req: AuthRequest, res) => {
   try {
-    const { nome, clienteId, status, vencimento } = req.body;
+    const {
+      nome,
+      clienteId,
+      status,
+      vencimento,
+      tipo
+    } = req.body;
 
     if (!req.file) {
       return res.status(400).json({
@@ -65,6 +71,7 @@ router.post('/', upload.single('arquivo'), async (req: AuthRequest, res) => {
       data: {
         nome,
         caminho: `uploads/${req.file.filename}`,
+        tipo: tipo || 'INTERNO',
         status: status || 'PENDENTE',
         vencimento: dataVencimento,
         clienteId: Number(clienteId)
@@ -120,7 +127,14 @@ router.post('/', upload.single('arquivo'), async (req: AuthRequest, res) => {
 router.put('/:id', upload.single('arquivo'), async (req: AuthRequest, res) => {
   try {
     const { id } = req.params;
-    const { nome, clienteId, status, vencimento } = req.body;
+
+    const {
+      nome,
+      clienteId,
+      status,
+      vencimento,
+      tipo
+    } = req.body;
 
     const documentoAtual = await prisma.documento.findUnique({
       where: {
@@ -148,6 +162,7 @@ router.put('/:id', upload.single('arquivo'), async (req: AuthRequest, res) => {
       data: {
         nome: nome || documentoAtual.nome,
         clienteId: clienteId ? Number(clienteId) : documentoAtual.clienteId,
+        tipo: tipo || documentoAtual.tipo,
         status: status || documentoAtual.status,
         vencimento: dataVencimento,
         caminho: req.file

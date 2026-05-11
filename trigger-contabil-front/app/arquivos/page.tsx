@@ -12,6 +12,7 @@ type Historico = {
   tipo: string;
   data: string;
   status: "Concluído" | "Processando" | "Erro";
+  url?: string;
 };
 
 type Cliente = {
@@ -51,6 +52,7 @@ const historicoInicial: Historico[] = [
 function corStatus(status: Historico["status"]) {
   if (status === "Concluído") return "text-green-600";
   if (status === "Processando") return "text-blue-600";
+
   return "text-red-600";
 }
 
@@ -68,13 +70,18 @@ export default function ArquivosPage() {
   const inputExportacaoRef = useRef<HTMLInputElement | null>(null);
 
   const [arquivoImportacao, setArquivoImportacao] = useState<File | null>(null);
-  const [arquivoExportacao, setArquivoExportacao] = useState<File | null>(null);
+
+  const [arquivoExportacao, setArquivoExportacao] =
+    useState<File | null>(null);
 
   const [clientes, setClientes] = useState<Cliente[]>([]);
+
   const [clienteSelecionado, setClienteSelecionado] = useState("");
 
   const [mensagem, setMensagem] = useState("");
-  const [historico, setHistorico] = useState<Historico[]>(historicoInicial);
+
+  const [historico, setHistorico] =
+    useState<Historico[]>(historicoInicial);
 
   useEffect(() => {
     carregarClientes();
@@ -92,6 +99,47 @@ export default function ArquivosPage() {
     }
   }
 
+  function identificarTipo(nomeArquivo: string) {
+    const nome = nomeArquivo.toLowerCase();
+
+    if (nome.includes("cliente")) {
+      return "Importação - Clientes";
+    }
+
+    if (nome.includes("documento")) {
+      return "Importação - Documentos";
+    }
+
+    if (nome.includes("financeiro")) {
+      return "Importação - Financeiro";
+    }
+
+    return "Importação";
+  }
+
+  function abrirArquivo(item: Historico) {
+    if (!item.url) {
+      setMensagem("Este arquivo não possui visualização disponível.");
+      return;
+    }
+
+    window.open(item.url, "_blank");
+  }
+
+  function excluirHistorico(id: string) {
+    const confirmar = window.confirm(
+      "Deseja realmente excluir este registro?"
+    );
+
+    if (!confirmar) return;
+
+    setHistorico((atual) =>
+      atual.filter((item) => item.id !== id)
+    );
+
+    setMensagem("Registro excluído com sucesso.");
+  }
+
   async function importarArquivo() {
     if (!arquivoImportacao) {
       setMensagem("Selecione um arquivo para importar.");
@@ -99,6 +147,7 @@ export default function ArquivosPage() {
     }
 
     const formData = new FormData();
+
     formData.append("arquivo", arquivoImportacao);
 
     await apiFetch("/arquivos", {
@@ -113,25 +162,35 @@ export default function ArquivosPage() {
       tipo: identificarTipo(arquivoImportacao.name),
       data: new Date().toLocaleDateString("pt-BR"),
       status: "Concluído",
+      url: URL.createObjectURL(arquivoImportacao),
     };
 
-    setHistorico([novoItem, ...historico]);
+    setHistorico((atual) => [novoItem, ...atual]);
+
     setArquivoImportacao(null);
+
     setMensagem("Arquivo importado com sucesso.");
   }
 
   async function enviarParaCliente() {
     if (!clienteSelecionado) {
-      setMensagem("Selecione um cliente ou a opção todos os clientes.");
+      setMensagem(
+        "Selecione um cliente ou a opção todos os clientes."
+      );
+
       return;
     }
 
     if (!arquivoExportacao) {
-      setMensagem("Selecione um arquivo para enviar ao cliente.");
+      setMensagem(
+        "Selecione um arquivo para enviar ao cliente."
+      );
+
       return;
     }
 
     const formData = new FormData();
+
     formData.append("arquivo", arquivoExportacao);
 
     if (clienteSelecionado === "TODOS") {
@@ -163,11 +222,15 @@ export default function ArquivosPage() {
       tipo: "Exportação",
       data: new Date().toLocaleDateString("pt-BR"),
       status: "Concluído",
+      url: URL.createObjectURL(arquivoExportacao),
     };
 
-    setHistorico([novoItem, ...historico]);
+    setHistorico((atual) => [novoItem, ...atual]);
+
     setArquivoExportacao(null);
+
     setClienteSelecionado("");
+
     setMensagem(
       clienteSelecionado === "TODOS"
         ? "Arquivo enviado para todos os clientes com sucesso."
@@ -175,22 +238,15 @@ export default function ArquivosPage() {
     );
   }
 
-  function identificarTipo(nomeArquivo: string) {
-    const nome = nomeArquivo.toLowerCase();
-
-    if (nome.includes("cliente")) return "Importação - Clientes";
-    if (nome.includes("documento")) return "Importação - Documentos";
-    if (nome.includes("financeiro")) return "Importação - Financeiro";
-
-    return "Importação";
-  }
-
   return (
     <>
       <Sidebar />
 
       <main className="ml-[260px] min-h-screen bg-white p-12">
-        <Header title="Arquivos" subtitle="Gestão de documentos" />
+        <Header
+          title="Arquivos"
+          subtitle="Gestão de documentos"
+        />
 
         {mensagem && (
           <div className="mb-5 rounded-md bg-[#F5F7FA] p-3 text-sm font-semibold text-[#172E49]">
@@ -199,18 +255,22 @@ export default function ArquivosPage() {
         )}
 
         <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-bold">Importação de arquivos</h2>
+          <h2 className="text-lg font-bold">
+            Importação de arquivos
+          </h2>
 
           <p className="text-sm text-gray-600">
             Arraste um arquivo ou selecione para importar
           </p>
 
           <div
-            onClick={() => inputImportacaoRef.current?.click()}
+            onClick={() =>
+              inputImportacaoRef.current?.click()
+            }
             className="mt-5 flex h-32 cursor-pointer flex-col items-center justify-center rounded-md border-4 border-dashed border-gray-200 text-center hover:bg-[#F5F7FA]"
           >
             <p className="mb-3 text-sm text-gray-500">
-              Arraste o arquivo ou clique para enviar
+              Arraste o arquivo ou clique para importar
             </p>
 
             <button
@@ -232,7 +292,9 @@ export default function ArquivosPage() {
             type="file"
             className="hidden"
             onChange={(e) =>
-              setArquivoImportacao(e.target.files ? e.target.files[0] : null)
+              setArquivoImportacao(
+                e.target.files ? e.target.files[0] : null
+              )
             }
           />
 
@@ -255,20 +317,31 @@ export default function ArquivosPage() {
           </p>
 
           <div className="mt-5 border border-gray-200 p-5">
-            <label className="text-sm font-bold">Cliente</label>
+            <label className="text-sm font-bold">
+              Cliente
+            </label>
 
             <div className="mt-2 flex flex-wrap items-center gap-4">
               <select
                 value={clienteSelecionado}
-                onChange={(e) => setClienteSelecionado(e.target.value)}
+                onChange={(e) =>
+                  setClienteSelecionado(e.target.value)
+                }
                 className="w-[300px] rounded-md border border-gray-500 px-4 py-3 text-sm outline-none focus:border-[#172E49]"
               >
-                <option value="">Selecione o cliente</option>
+                <option value="">
+                  Selecione o cliente
+                </option>
 
-                <option value="TODOS">Enviar para todos os clientes</option>
+                <option value="TODOS">
+                  Enviar para todos os clientes
+                </option>
 
                 {clientes.map((cliente) => (
-                  <option key={cliente.id} value={cliente.id}>
+                  <option
+                    key={cliente.id}
+                    value={cliente.id}
+                  >
                     {nomeCliente(cliente)}
                   </option>
                 ))}
@@ -276,7 +349,9 @@ export default function ArquivosPage() {
 
               <button
                 type="button"
-                onClick={() => inputExportacaoRef.current?.click()}
+                onClick={() =>
+                  inputExportacaoRef.current?.click()
+                }
                 className="rounded-md border border-gray-500 px-5 py-3 text-sm font-semibold hover:bg-[#F5F7FA]"
               >
                 Selecionar arquivo
@@ -294,7 +369,9 @@ export default function ArquivosPage() {
               type="file"
               className="hidden"
               onChange={(e) =>
-                setArquivoExportacao(e.target.files ? e.target.files[0] : null)
+                setArquivoExportacao(
+                  e.target.files ? e.target.files[0] : null
+                )
               }
             />
 
@@ -309,7 +386,9 @@ export default function ArquivosPage() {
         </section>
 
         <section className="mt-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-bold">Histórico de movimentações</h2>
+          <h2 className="text-lg font-bold">
+            Histórico de movimentações
+          </h2>
 
           <p className="mb-5 text-sm text-gray-600">
             Acompanhe os arquivos importados e enviados aos clientes
@@ -329,7 +408,10 @@ export default function ArquivosPage() {
 
             <tbody>
               {historico.map((item) => (
-                <tr key={item.id} className="bg-gray-50 font-semibold">
+                <tr
+                  key={item.id}
+                  className="bg-gray-50 font-semibold"
+                >
                   <td className="border-b-8 border-white py-4">
                     {item.arquivo}
                   </td>
@@ -338,9 +420,13 @@ export default function ArquivosPage() {
                     {item.cliente || "-"}
                   </td>
 
-                  <td className="border-b-8 border-white">{item.tipo}</td>
+                  <td className="border-b-8 border-white">
+                    {item.tipo}
+                  </td>
 
-                  <td className="border-b-8 border-white">{item.data}</td>
+                  <td className="border-b-8 border-white">
+                    {item.data}
+                  </td>
 
                   <td
                     className={`border-b-8 border-white ${corStatus(
@@ -351,9 +437,25 @@ export default function ArquivosPage() {
                   </td>
 
                   <td className="border-b-8 border-white">
-                    <button className="font-semibold text-[#172E49] hover:underline">
-                      Ver
-                    </button>
+                    <div className="flex justify-center gap-4">
+                      <button
+                        type="button"
+                        onClick={() => abrirArquivo(item)}
+                        className="font-semibold text-[#172E49] hover:underline"
+                      >
+                        Ver
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          excluirHistorico(item.id)
+                        }
+                        className="font-semibold text-red-600 hover:underline"
+                      >
+                        Excluir
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

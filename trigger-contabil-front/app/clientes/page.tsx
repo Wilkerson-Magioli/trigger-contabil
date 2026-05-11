@@ -6,7 +6,7 @@ import { Header } from "../../components/Header";
 import { ClientesBarChart } from "../../components/charts/ClientesBarChart";
 import { apiFetch } from "../../services/api";
 
-type Cliente = {
+export type Cliente = {
   id: string;
   nome: string;
   cnpj: string;
@@ -18,30 +18,6 @@ type Cliente = {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 
-const clientesFallback: Cliente[] = [
-  {
-    id: "1",
-    nome: "Empresa ABC Ltda.",
-    cnpj: "12.345.678/0001-90",
-    regime: "Simples Nacional",
-    status: "Ativo",
-  },
-  {
-    id: "2",
-    nome: "ARBAS Ltda.",
-    cnpj: "35.987.098/0001-20",
-    regime: "Lucro presumido",
-    status: "Ativo",
-  },
-  {
-    id: "3",
-    nome: "Top Brasil Ltda.",
-    cnpj: "32.415.876/0001-27",
-    regime: "Tributário",
-    status: "Inativo",
-  },
-];
-
 function corStatus(status: Cliente["status"]) {
   return status === "Ativo" ? "text-green-600" : "text-yellow-600";
 }
@@ -51,7 +27,7 @@ function limparCnpj(cnpj: string) {
 }
 
 export default function ClientesPage() {
-  const [clientes, setClientes] = useState<Cliente[]>(clientesFallback);
+  const [clientes, setClientes] = useState<Cliente[]>([]);
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [clienteEditando, setClienteEditando] = useState<Cliente | null>(null);
 
@@ -64,41 +40,40 @@ export default function ClientesPage() {
   const [mensagem, setMensagem] = useState("");
 
   async function carregarClientes() {
-    apiFetch("/clientes")
-      .then((data) => {
-        if (!Array.isArray(data) || data.length === 0) {
-          setClientes(clientesFallback);
-          return;
-        }
+    try {
+      const data = await apiFetch("/clientes");
 
-        const formatados: Cliente[] = data.map((item) => ({
-          id: String(item.id),
-          nome:
-            item.nome ||
-            item.razaoSocial ||
-            item.nomeFantasia ||
-            "Cliente sem nome",
-          cnpj: item.cnpj || "-",
-          regime:
-            item.regime ||
-            item.regimeTributario ||
-            item.porte ||
-            "Empresa",
-          email: item.email || "",
-          telefone: item.telefone || "",
-          status:
-            item.status === "Inativo" ||
-            item.status === "INATIVO" ||
-            item.ativo === false
-              ? "Inativo"
-              : "Ativo",
-        }));
+      const formatados: Cliente[] = Array.isArray(data)
+        ? data.map((item) => ({
+            id: String(item.id),
+            nome:
+              item.nome ||
+              item.razaoSocial ||
+              item.nomeFantasia ||
+              "Cliente sem nome",
+            cnpj: item.cnpj || "-",
+            regime:
+              item.regime ||
+              item.regimeTributario ||
+              item.porte ||
+              "Empresa",
+            email: item.email || "",
+            telefone: item.telefone || "",
+            status:
+              item.status === "INATIVO" ||
+              item.status === "Inativo" ||
+              item.ativo === false
+                ? "Inativo"
+                : "Ativo",
+          }))
+        : [];
 
-        setClientes(formatados);
-      })
-      .catch(() => {
-        setClientes(clientesFallback);
-      });
+      setClientes(formatados);
+    } catch (error) {
+      console.error(error);
+      setClientes([]);
+      setMensagem("Erro ao carregar clientes.");
+    }
   }
 
   useEffect(() => {
@@ -212,7 +187,7 @@ export default function ClientesPage() {
 
   async function excluirCliente(cliente: Cliente) {
     const confirmar = window.confirm(
-      `Deseja realmente excluir o cliente "${cliente.nome}"?`
+      `Deseja realmente inativar o cliente "${cliente.nome}"?`
     );
 
     if (!confirmar) return;
@@ -222,11 +197,11 @@ export default function ClientesPage() {
         method: "DELETE",
       });
 
-      setMensagem("Cliente excluído com sucesso.");
+      setMensagem("Cliente inativado com sucesso.");
       await carregarClientes();
     } catch (error) {
       console.error(error);
-      setMensagem("Erro ao excluir cliente.");
+      setMensagem("Erro ao inativar cliente.");
     }
   }
 
@@ -269,47 +244,55 @@ export default function ClientesPage() {
               </thead>
 
               <tbody>
-                {clientes.map((cliente) => (
-                  <tr key={cliente.id} className="bg-gray-50 font-semibold">
-                    <td className="border-b-8 border-white py-4">
-                      {cliente.nome}
-                    </td>
-
-                    <td className="border-b-8 border-white">{cliente.cnpj}</td>
-
-                    <td className="border-b-8 border-white">
-                      {cliente.regime}
-                    </td>
-
-                    <td
-                      className={`border-b-8 border-white ${corStatus(
-                        cliente.status
-                      )}`}
-                    >
-                      {cliente.status}
-                    </td>
-
-                    <td className="border-b-8 border-white">
-                      <div className="flex justify-center gap-4">
-                        <button
-                          type="button"
-                          onClick={() => abrirEditarCliente(cliente)}
-                          className="font-semibold text-[#172E49] hover:underline"
-                        >
-                          Editar
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => excluirCliente(cliente)}
-                          className="font-semibold text-red-600 hover:underline"
-                        >
-                          Excluir
-                        </button>
-                      </div>
+                {clientes.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-gray-500">
+                      Nenhum cliente cadastrado.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  clientes.map((cliente) => (
+                    <tr key={cliente.id} className="bg-gray-50 font-semibold">
+                      <td className="border-b-8 border-white py-4">
+                        {cliente.nome}
+                      </td>
+
+                      <td className="border-b-8 border-white">{cliente.cnpj}</td>
+
+                      <td className="border-b-8 border-white">
+                        {cliente.regime}
+                      </td>
+
+                      <td
+                        className={`border-b-8 border-white ${corStatus(
+                          cliente.status
+                        )}`}
+                      >
+                        {cliente.status}
+                      </td>
+
+                      <td className="border-b-8 border-white">
+                        <div className="flex justify-center gap-4">
+                          <button
+                            type="button"
+                            onClick={() => abrirEditarCliente(cliente)}
+                            className="font-semibold text-[#172E49] hover:underline"
+                          >
+                            Editar
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => excluirCliente(cliente)}
+                            className="font-semibold text-red-600 hover:underline"
+                          >
+                            Inativar
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </section>
@@ -414,7 +397,7 @@ export default function ClientesPage() {
           </form>
         )}
 
-        <ClientesBarChart />
+        <ClientesBarChart clientes={clientes} />
       </main>
     </>
   );

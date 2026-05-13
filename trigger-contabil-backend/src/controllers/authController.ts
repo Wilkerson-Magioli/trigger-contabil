@@ -1,8 +1,12 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import {
+  TipoAcesso,
+  StatusCliente
+} from '@prisma/client';
+
 import { z } from 'zod';
-import { TipoAcesso } from '@prisma/client';
 import { prisma } from '../prisma';
 
 const criarContaSchema = z.object({
@@ -11,15 +15,18 @@ const criarContaSchema = z.object({
   cfc: z.string().optional(),
   email: z.string().email(),
   senha: z.string().min(6),
-  confirmarSenha: z.string().min(6),
+  confirmarSenha: z.string().min(6).optional(),
+  confirmacaoSenha: z.string().min(6).optional(),
   tipoAcesso: z.nativeEnum(TipoAcesso),
   telefone: z.string().optional(),
   cnpj: z.string().optional(),
-  cpf: z.string().optional(),
   estado: z.string().optional(),
   nicho: z.string().optional(),
   regimeTributario: z.string().optional()
-}).refine((dados) => dados.senha === dados.confirmarSenha, {
+}).refine((dados) => {
+  const confirmacao = dados.confirmarSenha || dados.confirmacaoSenha;
+  return dados.senha === confirmacao;
+}, {
   message: 'As senhas não conferem.',
   path: ['confirmarSenha']
 });
@@ -29,6 +36,26 @@ const loginSchema = z.object({
   senha: z.string().min(6),
   tipoAcesso: z.nativeEnum(TipoAcesso)
 });
+
+function limparCampo(valor?: string) {
+  const texto = valor?.trim();
+  return texto && texto.length > 0 ? texto : undefined;
+}
+
+function limparDocumento(valor?: string) {
+  const texto = valor?.replace(/\D/g, '');
+  return texto && texto.length > 0 ? texto : undefined;
+}
+
+function criarDataSegura(data?: string) {
+  if (!data) return undefined;
+
+  const texto = data.trim();
+
+  if (!texto) return undefined;
+
+  return new Date(`${texto}T12:00:00`);
+}
 
 export async function criarConta(req: Request, res: Response) {
   try {
@@ -47,35 +74,78 @@ export async function criarConta(req: Request, res: Response) {
     }
 
     const senhaHash = await bcrypt.hash(dados.senha, 10);
+    const cnpjLimpo = limparDocumento(dados.cnpj);
 
-    const usuario = await prisma.usuario.create({
-      data: {
-        nome: dados.nome,
-        dataNascimento: dados.dataNascimento
-          ? new Date(dados.dataNascimento)
-          : undefined,
-        cfc: dados.cfc,
-        email: dados.email,
-        senha: senhaHash,
-        tipoAcesso: dados.tipoAcesso
-      }
-    });
-
-    if (dados.tipoAcesso === 'CLIENTE') {
-      await prisma.cliente.create({
+    const usuario = await prisma.$transaction(async (tx) => {
+      const novoUsuario = await tx.usuario.create({
         data: {
           nome: dados.nome,
+          dataNascimento:
+            dados.tipoAcesso === TipoAcesso.FUNCIONARIO
+              ? criarDataSegura(dados.dataNascimento)
+              : undefined,
+          cfc:
+            dados.tipoAcesso === TipoAcesso.FUNCIONARIO
+              ? limparCampo(dados.cfc)
+              : undefined,
           email: dados.email,
-          telefone: dados.telefone,
-          cnpj: dados.cnpj,
-          cpf: dados.cpf,
-          estado: dados.estado,
-          nicho: dados.nicho,
-          regimeTributario: dados.regimeTributario,
-          usuarioId: usuario.id
+          senha: senhaHash,
+          tipoAcesso: dados.tipoAcesso
         }
       });
-    }
+
+      if (dados.tipoAcesso === TipoAcesso.CLIENTE) {
+        const clienteExistente = await tx.cliente.findFirst({
+          where: {
+            OR: [
+              ...(cnpjLimpo ? [{ cnpj: cnpjLimpo }] : []),
+              { email: dados.email }
+            ]
+          }
+        });
+
+        if (clienteExistente) {
+          if (clienteExistente.usuarioId) {
+            throw new Error('Este cliente já possui conta vinculada.');
+          }
+
+          await tx.cliente.update({
+            where: {
+              id: clienteExistente.id
+            },
+            data: {
+              usuarioId: novoUsuario.id,
+              nome: dados.nome || clienteExistente.nome,
+              email: dados.email,
+              telefone: limparCampo(dados.telefone) || clienteExistente.telefone,
+              cnpj: cnpjLimpo || clienteExistente.cnpj,
+              estado: limparCampo(dados.estado) || clienteExistente.estado,
+              nicho: limparCampo(dados.nicho) || clienteExistente.nicho,
+              regimeTributario:
+                limparCampo(dados.regimeTributario) ||
+                clienteExistente.regimeTributario,
+              status: StatusCliente.ATIVO
+            }
+          });
+        } else {
+          await tx.cliente.create({
+            data: {
+              nome: dados.nome,
+              email: dados.email,
+              telefone: limparCampo(dados.telefone),
+              cnpj: cnpjLimpo,
+              estado: limparCampo(dados.estado),
+              nicho: limparCampo(dados.nicho),
+              regimeTributario: limparCampo(dados.regimeTributario),
+              status: StatusCliente.ATIVO,
+              usuarioId: novoUsuario.id
+            }
+          });
+        }
+      }
+
+      return novoUsuario;
+    });
 
     const { senha, ...usuarioSemSenha } = usuario;
 
@@ -83,11 +153,14 @@ export async function criarConta(req: Request, res: Response) {
       mensagem: 'Conta criada com sucesso.',
       usuario: usuarioSemSenha
     });
-
   } catch (error) {
+    console.error('ERRO AO CRIAR CONTA:', error);
+
     return res.status(400).json({
-      erro: 'Erro ao criar conta.',
-      detalhes: error
+      erro:
+        error instanceof Error
+          ? error.message
+          : 'Erro ao criar conta.'
     });
   }
 }
@@ -153,11 +226,12 @@ export async function login(req: Request, res: Response) {
         tipoAcesso: usuario.tipoAcesso
       }
     });
-
   } catch (error) {
+    console.error('ERRO AO FAZER LOGIN:', error);
+
     return res.status(400).json({
       erro: 'Erro ao fazer login.',
-      detalhes: error
+      detalhes: error instanceof Error ? error.message : error
     });
   }
 }

@@ -14,6 +14,11 @@ export default function CriarContaPage() {
   const [nome, setNome] = useState("");
   const [dataNascimento, setDataNascimento] = useState("");
   const [cfc, setCfc] = useState("");
+  const [cnpj, setCnpj] = useState("");
+  const [telefone, setTelefone] = useState("");
+  const [regimeTributario, setRegimeTributario] = useState("");
+  const [estado, setEstado] = useState("");
+  const [nicho, setNicho] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [confirmarSenha, setConfirmarSenha] = useState("");
@@ -21,9 +26,7 @@ export default function CriarContaPage() {
   const [erro, setErro] = useState("");
   const [carregando, setCarregando] = useState(false);
 
-  async function criarConta(
-    e: React.FormEvent<HTMLFormElement>
-  ) {
+  async function criarConta(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     setErro("");
@@ -38,6 +41,11 @@ export default function CriarContaPage() {
       return;
     }
 
+    if (perfil === "CLIENTE" && !cnpj.trim()) {
+      setErro("Informe o CNPJ da empresa.");
+      return;
+    }
+
     try {
       setCarregando(true);
 
@@ -47,10 +55,16 @@ export default function CriarContaPage() {
           nome,
           dataNascimento,
           cfc,
+          cnpj,
+          telefone,
+          regimeTributario,
+          estado,
+          nicho,
           email,
           senha,
-          tipoAcesso: perfil,
-        }),
+          confirmarSenha,
+          tipoAcesso: perfil
+        })
       });
 
       router.push("/login");
@@ -66,10 +80,10 @@ export default function CriarContaPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#F5F7FA] px-4">
+    <main className="flex min-h-screen items-center justify-center bg-[#F5F7FA] px-4 py-10">
       <form
         onSubmit={criarConta}
-        className="w-full max-w-[500px] rounded-xl border border-gray-200 bg-white p-8 shadow-md"
+        className="w-full max-w-[540px] rounded-xl border border-gray-200 bg-white p-8 shadow-md"
       >
         <div className="mb-8 text-center">
           <h1 className="text-4xl font-bold text-[#172E49]">
@@ -124,7 +138,7 @@ export default function CriarContaPage() {
         )}
 
         <label className="text-sm font-bold">
-          Nome completo
+          {perfil === "CLIENTE" ? "Nome da empresa" : "Nome completo"}
         </label>
 
         <input
@@ -134,20 +148,83 @@ export default function CriarContaPage() {
           onChange={(e) => setNome(e.target.value)}
         />
 
-        <label className="text-sm font-bold">
-          Data de nascimento
-        </label>
+        {perfil === "CLIENTE" && (
+          <>
+            <label className="text-sm font-bold">
+              CNPJ
+            </label>
 
-        <input
-          type="date"
-          required
-          className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
-          value={dataNascimento}
-          onChange={(e) => setDataNascimento(e.target.value)}
-        />
+            <input
+              required
+              className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+              placeholder="00.000.000/0000-00"
+              value={cnpj}
+              onChange={(e) => setCnpj(e.target.value)}
+            />
+
+            <label className="text-sm font-bold">
+              Telefone
+            </label>
+
+            <input
+              className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+              placeholder="(00) 00000-0000"
+              value={telefone}
+              onChange={(e) => setTelefone(e.target.value)}
+            />
+
+            <label className="text-sm font-bold">
+              Regime tributário
+            </label>
+
+            <select
+              value={regimeTributario}
+              onChange={(e) => setRegimeTributario(e.target.value)}
+              className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+            >
+              <option value="">Selecione</option>
+              <option value="Simples Nacional">Simples Nacional</option>
+              <option value="Lucro Presumido">Lucro Presumido</option>
+              <option value="Lucro Real">Lucro Real</option>
+            </select>
+
+            <label className="text-sm font-bold">
+              Estado
+            </label>
+
+            <input
+              className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+              placeholder="RS"
+              value={estado}
+              onChange={(e) => setEstado(e.target.value)}
+            />
+
+            <label className="text-sm font-bold">
+              Nicho / Segmento
+            </label>
+
+            <input
+              className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+              placeholder="Ex: Comércio, Serviços, Indústria"
+              value={nicho}
+              onChange={(e) => setNicho(e.target.value)}
+            />
+          </>
+        )}
 
         {perfil === "FUNCIONARIO" && (
           <>
+            <label className="text-sm font-bold">
+              Data de nascimento
+            </label>
+
+            <input
+              type="date"
+              className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+              value={dataNascimento}
+              onChange={(e) => setDataNascimento(e.target.value)}
+            />
+
             <label className="text-sm font-bold">
               CFC / Registro do contador
             </label>
@@ -160,23 +237,27 @@ export default function CriarContaPage() {
           </>
         )}
 
-        <label className="text-sm font-bold">E-mail</label>
+        <label className="text-sm font-bold">
+          E-mail
+        </label>
 
         <input
           required
           type="email"
-          className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 text-center outline-none focus:border-[#172E49]"
+          className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
           placeholder="usuario@empresa.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
 
-        <label className="text-sm font-bold">Senha</label>
+        <label className="text-sm font-bold">
+          Senha
+        </label>
 
         <input
           required
           type="password"
-          className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 text-center outline-none focus:border-[#172E49]"
+          className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
           placeholder="******"
           value={senha}
           onChange={(e) => setSenha(e.target.value)}
@@ -189,7 +270,7 @@ export default function CriarContaPage() {
         <input
           required
           type="password"
-          className="mb-5 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 text-center outline-none focus:border-[#172E49]"
+          className="mb-5 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
           placeholder="******"
           value={confirmarSenha}
           onChange={(e) => setConfirmarSenha(e.target.value)}

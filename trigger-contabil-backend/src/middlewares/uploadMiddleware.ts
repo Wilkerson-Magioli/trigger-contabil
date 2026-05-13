@@ -1,43 +1,28 @@
-import multer from "multer";
-import path from "path";
+import multer from 'multer';
+import path from 'path';
+import fs from 'fs';
+
+const pastaUploads = path.resolve('uploads');
+
+if (!fs.existsSync(pastaUploads)) {
+  fs.mkdirSync(pastaUploads);
+}
 
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, "uploads/");
+  destination(req, file, callback) {
+    callback(null, pastaUploads);
   },
 
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now();
+  filename(req, file, callback) {
+    const nomeArquivo =
+      Date.now() +
+      '-' +
+      file.originalname.replace(/\s+/g, '-');
 
-    cb(
-      null,
-      uniqueSuffix + "-" + file.originalname
-    );
-  },
+    callback(null, nomeArquivo);
+  }
 });
 
 export const upload = multer({
-  storage,
-
-  limits: {
-    fileSize: 10 * 1024 * 1024,
-  },
-
-  fileFilter: (req, file, cb) => {
-    const allowed = [
-      "application/pdf",
-      "image/png",
-      "image/jpeg",
-    ];
-
-    if (allowed.includes(file.mimetype)) {
-      cb(null, true);
-    } else {
-      cb(
-        new Error(
-          "Tipo de arquivo não permitido"
-        )
-      );
-    }
-  },
+  storage
 });

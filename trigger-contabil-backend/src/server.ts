@@ -9,7 +9,7 @@ const PORT = process.env.PORT || 3000;
 
 app.use(
   '/uploads',
-  express.static(path.resolve('uploads'))
+  express.static(path.resolve(process.cwd(), 'uploads'))
 );
 
 app.listen(PORT, () => {

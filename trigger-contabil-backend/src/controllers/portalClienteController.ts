@@ -1,4 +1,5 @@
 import { Response } from 'express';
+
 import { prisma } from '../prisma';
 import { AuthRequest } from '../middlewares/authMiddleware';
 import { enviarNotificacao } from '../services/notificacaoService';
@@ -17,7 +18,7 @@ export async function dashboardCliente(req: AuthRequest, res: Response) {
 
     if (!cliente) {
       return res.status(404).json({
-        erro: 'Cliente não encontrado para este usuário.'
+        erro: 'Cliente não encontrado.'
       });
     }
 
@@ -29,14 +30,23 @@ export async function dashboardCliente(req: AuthRequest, res: Response) {
         }
       },
       orderBy: {
-        vencimento: 'asc'
+        criadoEm: 'desc'
       }
     });
 
     const documentosRecentes = await prisma.documento.findMany({
       where: {
-        clienteId: cliente.id,
-        tipo: 'ENVIADO_PARA_CLIENTE'
+        clienteId: cliente.id
+      },
+      take: 5,
+      orderBy: {
+        criadoEm: 'desc'
+      }
+    });
+
+    const notificacoes = await prisma.notificacao.findMany({
+      where: {
+        usuarioId: req.usuario!.id
       },
       take: 5,
       orderBy: {
@@ -47,69 +57,294 @@ export async function dashboardCliente(req: AuthRequest, res: Response) {
     return res.json({
       cliente,
       pendencias,
-      documentosRecentes
+      documentosRecentes,
+      notificacoes
     });
   } catch (error) {
-    return res.status(400).json({
-      erro: 'Erro ao carregar dashboard do cliente.',
-      detalhes: error
+    console.log(error);
+
+    return res.status(500).json({
+      erro: 'Erro ao carregar dashboard.'
     });
   }
 }
 
-export async function enviarDocumentoAoEscritorio(req: AuthRequest, res: Response) {
+export async function listarDocumentosCliente(req: AuthRequest, res: Response) {
   try {
     const cliente = await buscarClienteLogado(req.usuario!.id);
 
     if (!cliente) {
       return res.status(404).json({
-        erro: 'Cliente não encontrado para este usuário.'
+        erro: 'Cliente não encontrado.'
       });
     }
 
-    const file = req.file;
+    const documentos = await prisma.documento.findMany({
+      where: {
+        clienteId: cliente.id
+      },
+      orderBy: {
+        criadoEm: 'desc'
+      }
+    });
 
-    if (!file) {
+    return res.json({
+      cliente,
+      documentos
+    });
+  } catch (error) {
+    console.log(error);
+
+    return res.status(500).json({
+      erro: 'Erro ao listar documentos.'
+    });
+  }
+}
+
+export async function enviarDocumentoAoEscritorio(
+  req: AuthRequest,
+  res: Response
+) {
+  try {
+    const cliente = await buscarClienteLogado(req.usuario!.id);
+
+    if (!cliente) {
+      return res.status(404).json({
+        erro: 'Cliente não encontrado.'
+      });
+    }
+
+    if (!req.file) {
       return res.status(400).json({
         erro: 'Arquivo não enviado.'
       });
     }
 
+    const arquivo = req.file;
+
     const documento = await prisma.documento.create({
       data: {
-        nome: req.body.nome || file.originalname,
-        descricao: req.body.descricao,
-        caminho: file.path,
+        nome: req.body.nome || arquivo.originalname,
+        caminho: arquivo.filename,
         tipo: 'ENVIADO_PELO_CLIENTE',
         status: 'ENVIADO',
         clienteId: cliente.id
       }
     });
 
-    const funcionarios = await prisma.usuario.findMany({
-      where: {
-        tipoAcesso: 'FUNCIONARIO',
-        ativo: true
-      }
-    });
-
-    for (const funcionario of funcionarios) {
-      await enviarNotificacao({
-        email: funcionario.email,
-        nome: funcionario.nome,
-        titulo: `Cliente enviou documento: ${cliente.nome}`,
-        mensagem: `O cliente ${cliente.nome} enviou o documento ${documento.nome} pelo Portal do Cliente.`
+    try {
+      const funcionarios = await prisma.usuario.findMany({
+        where: {
+          tipoAcesso: 'FUNCIONARIO',
+          ativo: true
+        }
       });
+
+      for (const funcionario of funcionarios) {
+        await enviarNotificacao({
+          email: funcionario.email,
+          nome: funcionario.nome,
+          titulo: 'Novo documento enviado',
+          mensagem: `${cliente.nome} enviou o documento ${documento.nome}`
+        });
+      }
+    } catch (erroNotificacao) {
+      console.log(
+        'Documento salvo, mas houve erro ao enviar notificação:',
+        erroNotificacao
+      );
     }
 
     return res.status(201).json({
-      mensagem: 'Documento enviado ao escritório com sucesso.',
+      mensagem: 'Documento enviado com sucesso.',
       documento
     });
   } catch (error) {
-    return res.status(400).json({
+    console.log(error);
+
+    return res.status(500).json({
       erro: 'Erro ao enviar documento.',
-      detalhes: error
+      detalhes: error instanceof Error ? error.message : error
+    });
+  }
+}
+
+export async function excluirDocumentoCliente(
+  req: AuthRequest,
+  res: Response
+) {
+  try {
+    const cliente = await buscarClienteLogado(req.usuario!.id);
+
+    if (!cliente) {
+      return res.status(404).json({
+        erro: 'Cliente não encontrado.'
+      });
+    }
+
+    const documento = await prisma.documento.findFirst({
+      where: {
+        id: Number(req.params.id),
+        clienteId: cliente.id
+      }
+    });
+
+    if (!documento) {
+      return res.status(404).json({
+        erro: 'Documento não encontrado.'
+      });
+    }
+
+    await prisma.documento.delete({
+      where: {
+        id: documento.id
+      }
+    });
+
+    return res.json({
+      mensagem: 'Documento excluído com sucesso.'
+    });
+  } catch (error) {
+    console.log(error);
+
+    return res.status(500).json({
+      erro: 'Erro ao excluir documento.'
+    });
+  }
+}
+
+export async function listarNotificacoesCliente(
+  req: AuthRequest,
+  res: Response
+) {
+  try {
+    const cliente = await buscarClienteLogado(req.usuario!.id);
+
+    if (!cliente) {
+      return res.status(404).json({
+        erro: 'Cliente não encontrado.'
+      });
+    }
+
+    const notificacoes = await prisma.notificacao.findMany({
+      where: {
+        usuarioId: req.usuario!.id
+      },
+      orderBy: {
+        criadoEm: 'desc'
+      }
+    });
+
+    return res.json({
+      cliente,
+      notificacoes
+    });
+  } catch (error) {
+    console.log(error);
+
+    return res.status(500).json({
+      erro: 'Erro ao listar notificações.'
+    });
+  }
+}
+
+export async function listarComunicadosCliente(
+  req: AuthRequest,
+  res: Response
+) {
+  try {
+    const cliente = await buscarClienteLogado(req.usuario!.id);
+
+    if (!cliente) {
+      return res.status(404).json({
+        erro: 'Cliente não encontrado.'
+      });
+    }
+
+    const comunicados = await prisma.comunicado.findMany({
+      where: {
+        status: 'ENVIADO'
+      },
+      orderBy: {
+        criadoEm: 'desc'
+      }
+    });
+
+    return res.json({
+      cliente,
+      comunicados
+    });
+  } catch (error) {
+    console.log(error);
+
+    return res.status(500).json({
+      erro: 'Erro ao listar comunicados.',
+      detalhes: error instanceof Error ? error.message : error
+    });
+  }
+}
+
+export async function perfilCliente(
+  req: AuthRequest,
+  res: Response
+) {
+  try {
+    const cliente = await buscarClienteLogado(req.usuario!.id);
+
+    if (!cliente) {
+      return res.status(404).json({
+        erro: 'Cliente não encontrado.'
+      });
+    }
+
+    return res.json({
+      cliente
+    });
+  } catch (error) {
+    console.log(error);
+
+    return res.status(500).json({
+      erro: 'Erro ao carregar perfil.',
+      detalhes: error instanceof Error ? error.message : error
+    });
+  }
+}
+
+export async function atualizarPerfilCliente(
+  req: AuthRequest,
+  res: Response
+) {
+  try {
+    const cliente = await buscarClienteLogado(req.usuario!.id);
+
+    if (!cliente) {
+      return res.status(404).json({
+        erro: 'Cliente não encontrado.'
+      });
+    }
+
+    const clienteAtualizado = await prisma.cliente.update({
+      where: {
+        id: cliente.id
+      },
+      data: {
+        telefone: req.body.telefone,
+        estado: req.body.estado,
+        nicho: req.body.nicho,
+        regimeTributario: req.body.regimeTributario
+      }
+    });
+
+    return res.json({
+      mensagem: 'Perfil atualizado com sucesso.',
+      cliente: clienteAtualizado
+    });
+  } catch (error) {
+    console.log(error);
+
+    return res.status(500).json({
+      erro: 'Erro ao atualizar perfil.',
+      detalhes: error instanceof Error ? error.message : error
     });
   }
 }

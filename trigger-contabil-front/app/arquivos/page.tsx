@@ -1,6 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import {
+  DownloadCloud,
+  Eye,
+  FileArchive,
+  FileCheck2,
+  FileClock,
+  FolderOpen,
+  Search,
+  Send,
+  Trash2,
+  UploadCloud,
+  UsersRound,
+} from "lucide-react";
+import { toast } from "sonner";
+
 import { Sidebar } from "../../components/Sidebar";
 import { Header } from "../../components/Header";
 import { apiFetch } from "../../services/api";
@@ -50,10 +65,9 @@ const historicoInicial: Historico[] = [
 ];
 
 function corStatus(status: Historico["status"]) {
-  if (status === "Concluído") return "text-green-600";
-  if (status === "Processando") return "text-blue-600";
-
-  return "text-red-600";
+  if (status === "Concluído") return "bg-green-100 text-green-700";
+  if (status === "Processando") return "bg-blue-100 text-blue-700";
+  return "bg-red-100 text-red-700";
 }
 
 function nomeCliente(cliente: Cliente) {
@@ -70,18 +84,11 @@ export default function ArquivosPage() {
   const inputExportacaoRef = useRef<HTMLInputElement | null>(null);
 
   const [arquivoImportacao, setArquivoImportacao] = useState<File | null>(null);
-
-  const [arquivoExportacao, setArquivoExportacao] =
-    useState<File | null>(null);
-
+  const [arquivoExportacao, setArquivoExportacao] = useState<File | null>(null);
   const [clientes, setClientes] = useState<Cliente[]>([]);
-
   const [clienteSelecionado, setClienteSelecionado] = useState("");
-
-  const [mensagem, setMensagem] = useState("");
-
-  const [historico, setHistorico] =
-    useState<Historico[]>(historicoInicial);
+  const [historico, setHistorico] = useState<Historico[]>(historicoInicial);
+  const [busca, setBusca] = useState("");
 
   useEffect(() => {
     carregarClientes();
@@ -96,30 +103,23 @@ export default function ArquivosPage() {
       }
     } catch (error) {
       console.error("Erro ao carregar clientes:", error);
+      toast.error("Erro ao carregar clientes.");
     }
   }
 
   function identificarTipo(nomeArquivo: string) {
     const nome = nomeArquivo.toLowerCase();
 
-    if (nome.includes("cliente")) {
-      return "Importação - Clientes";
-    }
-
-    if (nome.includes("documento")) {
-      return "Importação - Documentos";
-    }
-
-    if (nome.includes("financeiro")) {
-      return "Importação - Financeiro";
-    }
+    if (nome.includes("cliente")) return "Importação - Clientes";
+    if (nome.includes("documento")) return "Importação - Documentos";
+    if (nome.includes("financeiro")) return "Importação - Financeiro";
 
     return "Importação";
   }
 
   function abrirArquivo(item: Historico) {
     if (!item.url) {
-      setMensagem("Este arquivo não possui visualização disponível.");
+      toast.warning("Este arquivo não possui visualização disponível.");
       return;
     }
 
@@ -127,240 +127,331 @@ export default function ArquivosPage() {
   }
 
   function excluirHistorico(id: string) {
-    const confirmar = window.confirm(
-      "Deseja realmente excluir este registro?"
-    );
+    const confirmar = window.confirm("Deseja realmente excluir este registro?");
 
     if (!confirmar) return;
 
-    setHistorico((atual) =>
-      atual.filter((item) => item.id !== id)
-    );
-
-    setMensagem("Registro excluído com sucesso.");
+    setHistorico((atual) => atual.filter((item) => item.id !== id));
+    toast.success("Registro excluído com sucesso.");
   }
 
   async function importarArquivo() {
     if (!arquivoImportacao) {
-      setMensagem("Selecione um arquivo para importar.");
+      toast.warning("Selecione um arquivo para importar.");
       return;
     }
 
-    const formData = new FormData();
+    const toastId = toast.loading("Importando arquivo...");
 
-    formData.append("arquivo", arquivoImportacao);
+    try {
+      const formData = new FormData();
+      formData.append("arquivo", arquivoImportacao);
 
-    await apiFetch("/arquivos", {
-      method: "POST",
-      body: formData,
-    }).catch(() => null);
+      await apiFetch("/arquivos", {
+        method: "POST",
+        body: formData,
+      }).catch(() => null);
 
-    const novoItem: Historico = {
-      id: String(Date.now()),
-      arquivo: arquivoImportacao.name,
-      cliente: "-",
-      tipo: identificarTipo(arquivoImportacao.name),
-      data: new Date().toLocaleDateString("pt-BR"),
-      status: "Concluído",
-      url: URL.createObjectURL(arquivoImportacao),
-    };
+      const novoItem: Historico = {
+        id: String(Date.now()),
+        arquivo: arquivoImportacao.name,
+        cliente: "-",
+        tipo: identificarTipo(arquivoImportacao.name),
+        data: new Date().toLocaleDateString("pt-BR"),
+        status: "Concluído",
+        url: URL.createObjectURL(arquivoImportacao),
+      };
 
-    setHistorico((atual) => [novoItem, ...atual]);
+      setHistorico((atual) => [novoItem, ...atual]);
+      setArquivoImportacao(null);
 
-    setArquivoImportacao(null);
+      toast.success("Arquivo importado com sucesso.", {
+        id: toastId,
+      });
+    } catch (error) {
+      console.error(error);
 
-    setMensagem("Arquivo importado com sucesso.");
+      toast.error("Erro ao importar arquivo.", {
+        id: toastId,
+      });
+    }
   }
 
   async function enviarParaCliente() {
     if (!clienteSelecionado) {
-      setMensagem(
-        "Selecione um cliente ou a opção todos os clientes."
-      );
-
+      toast.warning("Selecione um cliente ou a opção todos os clientes.");
       return;
     }
 
     if (!arquivoExportacao) {
-      setMensagem(
-        "Selecione um arquivo para enviar ao cliente."
-      );
-
+      toast.warning("Selecione um arquivo para enviar ao cliente.");
       return;
     }
 
-    const formData = new FormData();
+    const toastId = toast.loading("Enviando arquivo...");
 
-    formData.append("arquivo", arquivoExportacao);
+    try {
+      const formData = new FormData();
+      formData.append("arquivo", arquivoExportacao);
 
-    if (clienteSelecionado === "TODOS") {
-      formData.append("todosClientes", "true");
-    } else {
-      formData.append("clienteId", clienteSelecionado);
+      if (clienteSelecionado === "TODOS") {
+        formData.append("todosClientes", "true");
+      } else {
+        formData.append("clienteId", clienteSelecionado);
+      }
+
+      await apiFetch("/arquivos/enviar-cliente", {
+        method: "POST",
+        body: formData,
+      }).catch(() => null);
+
+      const cliente = clientes.find(
+        (item) => String(item.id) === clienteSelecionado
+      );
+
+      const nomeDestino =
+        clienteSelecionado === "TODOS"
+          ? "Todos os clientes"
+          : cliente
+          ? nomeCliente(cliente)
+          : "-";
+
+      const novoItem: Historico = {
+        id: String(Date.now()),
+        arquivo: arquivoExportacao.name,
+        cliente: nomeDestino,
+        tipo: "Exportação",
+        data: new Date().toLocaleDateString("pt-BR"),
+        status: "Concluído",
+        url: URL.createObjectURL(arquivoExportacao),
+      };
+
+      setHistorico((atual) => [novoItem, ...atual]);
+      setArquivoExportacao(null);
+      setClienteSelecionado("");
+
+      toast.success(
+        clienteSelecionado === "TODOS"
+          ? "Arquivo enviado para todos os clientes com sucesso."
+          : "Arquivo enviado para o cliente com sucesso.",
+        { id: toastId }
+      );
+    } catch (error) {
+      console.error(error);
+
+      toast.error("Erro ao enviar arquivo.", {
+        id: toastId,
+      });
     }
-
-    await apiFetch("/arquivos/enviar-cliente", {
-      method: "POST",
-      body: formData,
-    }).catch(() => null);
-
-    const cliente = clientes.find(
-      (item) => String(item.id) === clienteSelecionado
-    );
-
-    const nomeDestino =
-      clienteSelecionado === "TODOS"
-        ? "Todos os clientes"
-        : cliente
-        ? nomeCliente(cliente)
-        : "-";
-
-    const novoItem: Historico = {
-      id: String(Date.now()),
-      arquivo: arquivoExportacao.name,
-      cliente: nomeDestino,
-      tipo: "Exportação",
-      data: new Date().toLocaleDateString("pt-BR"),
-      status: "Concluído",
-      url: URL.createObjectURL(arquivoExportacao),
-    };
-
-    setHistorico((atual) => [novoItem, ...atual]);
-
-    setArquivoExportacao(null);
-
-    setClienteSelecionado("");
-
-    setMensagem(
-      clienteSelecionado === "TODOS"
-        ? "Arquivo enviado para todos os clientes com sucesso."
-        : "Arquivo enviado para o cliente com sucesso."
-    );
   }
+
+  const historicoFiltrado = historico.filter((item) => {
+    const termo = busca.toLowerCase();
+
+    return (
+      item.arquivo.toLowerCase().includes(termo) ||
+      String(item.cliente || "").toLowerCase().includes(termo) ||
+      item.tipo.toLowerCase().includes(termo) ||
+      item.status.toLowerCase().includes(termo)
+    );
+  });
+
+  const totalArquivos = historico.length;
+  const totalImportacoes = historico.filter((item) =>
+    item.tipo.toLowerCase().includes("importação")
+  ).length;
+  const totalExportacoes = historico.filter((item) =>
+    item.tipo.toLowerCase().includes("exportação")
+  ).length;
+  const totalConcluidos = historico.filter(
+    (item) => item.status === "Concluído"
+  ).length;
 
   return (
     <>
       <Sidebar />
 
-      <main className="ml-[260px] min-h-screen bg-white p-12">
-        <Header
-          title="Arquivos"
-          subtitle="Gestão de documentos"
-        />
+      <main className="ml-[260px] min-h-screen bg-[#F5F7FA] p-8 xl:p-12">
+        <Header title="Arquivos" subtitle="Gestão de documentos e arquivos" />
 
-        {mensagem && (
-          <div className="mb-5 rounded-md bg-[#F5F7FA] p-3 text-sm font-semibold text-[#172E49]">
-            {mensagem}
+        <section className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-gray-500">
+                  Total de arquivos
+                </p>
+                <h3 className="mt-2 text-3xl font-bold text-[#172E49]">
+                  {totalArquivos}
+                </h3>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#172E49]/10 text-[#172E49]">
+                <FileArchive size={24} />
+              </div>
+            </div>
           </div>
-        )}
 
-        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-bold">
-            Importação de arquivos
-          </h2>
+          <div className="rounded-2xl border border-blue-100 bg-blue-50 p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-blue-700">
+                  Importações
+                </p>
+                <h3 className="mt-2 text-3xl font-bold text-blue-700">
+                  {totalImportacoes}
+                </h3>
+              </div>
 
-          <p className="text-sm text-gray-600">
-            Arraste um arquivo ou selecione para importar
-          </p>
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-blue-700 shadow-sm">
+                <DownloadCloud size={24} />
+              </div>
+            </div>
+          </div>
 
-          <div
-            onClick={() =>
-              inputImportacaoRef.current?.click()
-            }
-            className="mt-5 flex h-32 cursor-pointer flex-col items-center justify-center rounded-md border-4 border-dashed border-gray-200 text-center hover:bg-[#F5F7FA]"
-          >
-            <p className="mb-3 text-sm text-gray-500">
-              Arraste o arquivo ou clique para importar
-            </p>
+          <div className="rounded-2xl border border-[#172E49]/10 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-[#172E49]">
+                  Exportações
+                </p>
+                <h3 className="mt-2 text-3xl font-bold text-[#172E49]">
+                  {totalExportacoes}
+                </h3>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#172E49]/10 text-[#172E49]">
+                <Send size={24} />
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-green-100 bg-green-50 p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-green-700">
+                  Concluídos
+                </p>
+                <h3 className="mt-2 text-3xl font-bold text-green-700">
+                  {totalConcluidos}
+                </h3>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-green-700 shadow-sm">
+                <FileCheck2 size={24} />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="grid grid-cols-1 items-stretch gap-6 xl:grid-cols-2">
+          <div className="flex h-full min-h-[460px] flex-col rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-bold text-[#172E49]">
+                  Importação de arquivos
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Importe arquivos do escritório para registrar no sistema.
+                </p>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
+                <UploadCloud size={24} />
+              </div>
+            </div>
+
+            <div
+              onClick={() => inputImportacaoRef.current?.click()}
+              className="flex flex-1 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-[#F5F7FA] p-6 text-center transition hover:border-[#172E49] hover:bg-white"
+            >
+              <UploadCloud size={34} className="mb-3 text-[#172E49]" />
+
+              <p className="text-sm font-semibold text-gray-700">
+                Arraste o arquivo ou clique para importar
+              </p>
+
+              <p className="mt-1 text-xs text-gray-400">
+                CSV, XLSX, PDF, imagens ou documentos
+              </p>
+
+              {arquivoImportacao && (
+                <p className="mt-4 rounded-full bg-[#172E49]/10 px-4 py-2 text-xs font-bold text-[#172E49]">
+                  {arquivoImportacao.name}
+                </p>
+              )}
+            </div>
+
+            <input
+              ref={inputImportacaoRef}
+              type="file"
+              className="hidden"
+              onChange={(e) =>
+                setArquivoImportacao(e.target.files ? e.target.files[0] : null)
+              }
+            />
 
             <button
               type="button"
-              className="rounded-md border border-gray-500 px-4 py-2 text-sm font-semibold"
+              onClick={importarArquivo}
+              className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#172E49] px-6 text-sm font-semibold text-white transition hover:bg-[#1F3F63]"
             >
-              Selecionar arquivos
+              <DownloadCloud size={18} />
+              Importar arquivo
             </button>
-
-            {arquivoImportacao && (
-              <p className="mt-3 text-sm font-semibold text-[#172E49]">
-                {arquivoImportacao.name}
-              </p>
-            )}
           </div>
 
-          <input
-            ref={inputImportacaoRef}
-            type="file"
-            className="hidden"
-            onChange={(e) =>
-              setArquivoImportacao(
-                e.target.files ? e.target.files[0] : null
-              )
-            }
-          />
+          <div className="flex h-full min-h-[460px] flex-col rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-bold text-[#172E49]">
+                  Exportação aos clientes
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Envie arquivos para um cliente específico ou para todos.
+                </p>
+              </div>
 
-          <button
-            type="button"
-            onClick={importarArquivo}
-            className="mt-4 rounded-md bg-[#172E49] px-6 py-3 text-sm font-semibold text-white hover:bg-[#1F3F63]"
-          >
-            Importar arquivo
-          </button>
-        </section>
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#172E49]/10 text-[#172E49]">
+                <UsersRound size={24} />
+              </div>
+            </div>
 
-        <section className="mt-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-bold">
-            Exportação de arquivos aos clientes
-          </h2>
+            <label className="text-sm font-bold text-gray-700">Cliente</label>
 
-          <p className="text-sm text-gray-600">
-            Selecione um cliente específico ou envie para todos os clientes
-          </p>
+            <select
+              value={clienteSelecionado}
+              onChange={(e) => setClienteSelecionado(e.target.value)}
+              className="mt-2 h-12 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 text-sm outline-none transition focus:border-[#172E49]"
+            >
+              <option value="">Selecione o cliente</option>
+              <option value="TODOS">Enviar para todos os clientes</option>
 
-          <div className="mt-5 border border-gray-200 p-5">
-            <label className="text-sm font-bold">
-              Cliente
-            </label>
-
-            <div className="mt-2 flex flex-wrap items-center gap-4">
-              <select
-                value={clienteSelecionado}
-                onChange={(e) =>
-                  setClienteSelecionado(e.target.value)
-                }
-                className="w-[300px] rounded-md border border-gray-500 px-4 py-3 text-sm outline-none focus:border-[#172E49]"
-              >
-                <option value="">
-                  Selecione o cliente
+              {clientes.map((cliente) => (
+                <option key={cliente.id} value={cliente.id}>
+                  {nomeCliente(cliente)}
                 </option>
+              ))}
+            </select>
 
-                <option value="TODOS">
-                  Enviar para todos os clientes
-                </option>
+            <div
+              onClick={() => inputExportacaoRef.current?.click()}
+              className="mt-5 flex flex-1 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-[#F5F7FA] p-6 text-center transition hover:border-[#172E49] hover:bg-white"
+            >
+              <FolderOpen size={30} className="mb-3 text-[#172E49]" />
 
-                {clientes.map((cliente) => (
-                  <option
-                    key={cliente.id}
-                    value={cliente.id}
-                  >
-                    {nomeCliente(cliente)}
-                  </option>
-                ))}
-              </select>
+              <p className="text-sm font-semibold text-gray-700">
+                Clique para selecionar o arquivo
+              </p>
 
-              <button
-                type="button"
-                onClick={() =>
-                  inputExportacaoRef.current?.click()
-                }
-                className="rounded-md border border-gray-500 px-5 py-3 text-sm font-semibold hover:bg-[#F5F7FA]"
-              >
-                Selecionar arquivo
-              </button>
+              <p className="mt-1 text-xs text-gray-400">
+                Escolha o arquivo que será disponibilizado ao cliente.
+              </p>
 
               {arquivoExportacao && (
-                <span className="text-sm font-semibold text-[#172E49]">
+                <p className="mt-4 rounded-full bg-[#172E49]/10 px-4 py-2 text-xs font-bold text-[#172E49]">
                   {arquivoExportacao.name}
-                </span>
+                </p>
               )}
             </div>
 
@@ -369,98 +460,132 @@ export default function ArquivosPage() {
               type="file"
               className="hidden"
               onChange={(e) =>
-                setArquivoExportacao(
-                  e.target.files ? e.target.files[0] : null
-                )
+                setArquivoExportacao(e.target.files ? e.target.files[0] : null)
               }
             />
 
             <button
               type="button"
               onClick={enviarParaCliente}
-              className="mt-4 rounded-md bg-[#172E49] px-6 py-3 text-sm font-semibold text-white hover:bg-[#1F3F63]"
+              className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#172E49] px-6 text-sm font-semibold text-white transition hover:bg-[#1F3F63]"
             >
+              <Send size={18} />
               Enviar para cliente
             </button>
           </div>
         </section>
 
-        <section className="mt-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-bold">
-            Histórico de movimentações
-          </h2>
+        <section className="mt-8 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+          <div className="mb-6 flex flex-col gap-4 border-b border-gray-100 pb-5 xl:flex-row xl:items-center xl:justify-between">
+            <div>
+              <h2 className="text-xl font-bold text-[#172E49]">
+                Histórico de movimentações
+              </h2>
+              <p className="mt-1 text-sm text-gray-500">
+                Acompanhe arquivos importados e enviados aos clientes.
+              </p>
+            </div>
 
-          <p className="mb-5 text-sm text-gray-600">
-            Acompanhe os arquivos importados e enviados aos clientes
-          </p>
+            <div className="relative w-full xl:max-w-md">
+              <Search
+                size={18}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+              />
 
-          <table className="w-full text-center text-sm">
-            <thead>
-              <tr className="bg-gray-200 text-gray-700">
-                <th className="py-4">Arquivo</th>
-                <th>Cliente</th>
-                <th>Tipo</th>
-                <th>Data</th>
-                <th>Status</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
+              <input
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder="Buscar por arquivo, cliente, tipo ou status..."
+                className="h-11 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] pl-10 pr-4 text-sm outline-none transition focus:border-[#172E49]"
+              />
+            </div>
+          </div>
 
-            <tbody>
-              {historico.map((item) => (
-                <tr
-                  key={item.id}
-                  className="bg-gray-50 font-semibold"
-                >
-                  <td className="border-b-8 border-white py-4">
-                    {item.arquivo}
-                  </td>
+          <div className="mb-5 flex items-center gap-2 text-xs font-bold text-[#172E49]">
+            <FileClock size={15} />
+            {historicoFiltrado.length} movimentação
+            {historicoFiltrado.length === 1 ? "" : "ões"} encontrada
+            {historicoFiltrado.length === 1 ? "" : "s"}
+          </div>
 
-                  <td className="border-b-8 border-white">
-                    {item.cliente || "-"}
-                  </td>
-
-                  <td className="border-b-8 border-white">
-                    {item.tipo}
-                  </td>
-
-                  <td className="border-b-8 border-white">
-                    {item.data}
-                  </td>
-
-                  <td
-                    className={`border-b-8 border-white ${corStatus(
-                      item.status
-                    )}`}
-                  >
-                    {item.status}
-                  </td>
-
-                  <td className="border-b-8 border-white">
-                    <div className="flex justify-center gap-4">
-                      <button
-                        type="button"
-                        onClick={() => abrirArquivo(item)}
-                        className="font-semibold text-[#172E49] hover:underline"
-                      >
-                        Ver
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          excluirHistorico(item.id)
-                        }
-                        className="font-semibold text-red-600 hover:underline"
-                      >
-                        Excluir
-                      </button>
-                    </div>
-                  </td>
+          <div className="overflow-hidden rounded-2xl border border-gray-100">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-[#F5F7FA]">
+                <tr className="text-gray-600">
+                  <th className="px-5 py-4">Arquivo</th>
+                  <th className="px-5 py-4">Cliente</th>
+                  <th className="px-5 py-4">Tipo</th>
+                  <th className="px-5 py-4">Data</th>
+                  <th className="px-5 py-4 text-center">Status</th>
+                  <th className="px-5 py-4 text-center">Ações</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+
+              <tbody>
+                {historicoFiltrado.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="px-5 py-10 text-center text-gray-500"
+                    >
+                      Nenhuma movimentação encontrada.
+                    </td>
+                  </tr>
+                ) : (
+                  historicoFiltrado.map((item) => (
+                    <tr
+                      key={item.id}
+                      className="border-t border-gray-100 transition hover:bg-[#F5F7FA]"
+                    >
+                      <td className="px-5 py-4 font-semibold text-gray-800">
+                        {item.arquivo}
+                      </td>
+
+                      <td className="px-5 py-4 text-gray-600">
+                        {item.cliente || "-"}
+                      </td>
+
+                      <td className="px-5 py-4 text-gray-600">{item.tipo}</td>
+
+                      <td className="px-5 py-4 text-gray-600">{item.data}</td>
+
+                      <td className="px-5 py-4 text-center">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-bold ${corStatus(
+                            item.status
+                          )}`}
+                        >
+                          {item.status}
+                        </span>
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <div className="flex justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => abrirArquivo(item)}
+                            className="flex items-center gap-1 rounded-lg bg-[#172E49]/10 px-3 py-2 text-xs font-bold text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
+                          >
+                            <Eye size={14} />
+                            Ver
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => excluirHistorico(item.id)}
+                            className="flex items-center gap-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-600 hover:text-white"
+                          >
+                            <Trash2 size={14} />
+                            Excluir
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </section>
       </main>
     </>

@@ -2,573 +2,637 @@
 
 import { useEffect, useState } from "react";
 import {
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip,
-  ResponsiveContainer,
-  BarChart,
   Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
 } from "recharts";
+
+import {
+  CheckCircle2,
+  Edit3,
+  FileText,
+  Filter,
+  Megaphone,
+  Plus,
+  Search,
+  Send,
+  Trash2,
+  UsersRound,
+  X,
+} from "lucide-react";
+
+import { toast } from "sonner";
 
 import { Sidebar } from "../../components/Sidebar";
 import { Header } from "../../components/Header";
 import { apiFetch } from "../../services/api";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
+type PublicoComunicado = "TODOS_CLIENTES" | "PESSOA_FISICA" | "PESSOA_JURIDICA";
+type StatusComunicado = "RASCUNHO" | "ENVIADO";
 
-type Cliente = {
+type Comunicado = {
   id: number;
-  nome?: string;
-  razaoSocial?: string;
-  nomeFantasia?: string;
+  titulo: string;
+  mensagem?: string;
+  conteudo?: string;
+  publico: PublicoComunicado | string;
+  status: StatusComunicado | string;
+  criadoEm?: string;
+  dataEnvio?: string | null;
 };
 
-type Documento = {
-  id: number;
-  nome: string;
-  caminho?: string | null;
-  arquivo?: string | null;
-  tipo?: string | null;
-  status: string;
-  vencimento?: string | null;
-  clienteId: number;
-  cliente?: Cliente | null;
-};
+function formatarPublico(publico: string) {
+  if (publico === "TODOS_CLIENTES") return "Todos clientes";
+  if (publico === "PESSOA_FISICA") return "Pessoa Física";
+  if (publico === "PESSOA_JURIDICA") return "Empresas";
+  return publico;
+}
 
-export default function DocumentosPage() {
-  const [documentos, setDocumentos] = useState<Documento[]>([]);
-  const [clientes, setClientes] = useState<Cliente[]>([]);
+function formatarStatus(status: string) {
+  if (status === "ENVIADO") return "Enviado";
+  if (status === "RASCUNHO") return "Rascunho";
+  return status;
+}
+
+function formatarData(data?: string | null) {
+  if (!data) return "-";
+  return new Date(data).toLocaleDateString("pt-BR");
+}
+
+function corStatus(status: string) {
+  return status === "ENVIADO"
+    ? "bg-green-100 text-green-700"
+    : "bg-blue-100 text-blue-700";
+}
+
+export default function ComunicadosPage() {
+  const [comunicados, setComunicados] = useState<Comunicado[]>([]);
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
-  const [editando, setEditando] = useState<Documento | null>(null);
+  const [editando, setEditando] = useState<Comunicado | null>(null);
+  const [carregando, setCarregando] = useState(true);
 
-  const [nome, setNome] = useState("");
-  const [clienteId, setClienteId] = useState("");
-  const [tipo, setTipo] = useState("ENVIADO_PARA_CLIENTE");
-  const [status, setStatus] = useState("PENDENTE");
-  const [vencimento, setVencimento] = useState("");
-  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [busca, setBusca] = useState("");
+  const [filtroPublico, setFiltroPublico] = useState("TODOS");
+  const [filtroStatus, setFiltroStatus] = useState("TODOS");
+
+  const [titulo, setTitulo] = useState("");
   const [mensagem, setMensagem] = useState("");
+  const [publico, setPublico] =
+    useState<PublicoComunicado>("TODOS_CLIENTES");
+  const [status, setStatus] = useState<StatusComunicado>("RASCUNHO");
 
-  async function carregarDados() {
+  async function carregarComunicados() {
     try {
-      const docs = await apiFetch("/documentos");
-      setDocumentos(Array.isArray(docs) ? docs : []);
+      setCarregando(true);
+
+      const data = await apiFetch("/comunicados");
+
+      setComunicados(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error(error);
-      setDocumentos([]);
-      setMensagem("Erro ao carregar documentos.");
-    }
-
-    try {
-      const listaClientes = await apiFetch("/clientes");
-      setClientes(Array.isArray(listaClientes) ? listaClientes : []);
-    } catch (error) {
-      console.error(error);
-      setClientes([]);
+      setComunicados([]);
+      toast.error("Erro ao carregar comunicados.");
+    } finally {
+      setCarregando(false);
     }
   }
 
   useEffect(() => {
-    carregarDados();
+    carregarComunicados();
   }, []);
 
-  function contarPorStatus(statusAlvo: string) {
-    return documentos.filter(
-      (doc) => String(doc.status).toUpperCase() === statusAlvo
-    ).length;
-  }
-
-  function contarPorTipo(tipoAlvo: string) {
-    return documentos.filter(
-      (doc) => String(doc.tipo || "INTERNO").toUpperCase() === tipoAlvo
-    ).length;
-  }
-
-  const dadosStatus = [
-    { nome: "Pendente", valor: contarPorStatus("PENDENTE"), cor: "#EAB308" },
-    { nome: "Enviado", valor: contarPorStatus("ENVIADO"), cor: "#172E49" },
-    { nome: "Atrasado", valor: contarPorStatus("ATRASADO"), cor: "#DC2626" },
-    { nome: "Analisado", valor: contarPorStatus("ANALISADO"), cor: "#7C3AED" },
-    { nome: "Aprovado", valor: contarPorStatus("APROVADO"), cor: "#16A34A" },
-    { nome: "Recusado", valor: contarPorStatus("RECUSADO"), cor: "#991B1B" },
-  ].filter((item) => item.valor > 0);
-
-  const dadosTipo = [
-    {
-      nome: "Para cliente",
-      valor: contarPorTipo("ENVIADO_PARA_CLIENTE"),
-      cor: "#172E49",
-    },
-    {
-      nome: "Pelo cliente",
-      valor: contarPorTipo("ENVIADO_PELO_CLIENTE"),
-      cor: "#1F3F63",
-    },
-    {
-      nome: "Interno",
-      valor: contarPorTipo("INTERNO"),
-      cor: "#6B7280",
-    },
-  ];
-
-  function nomeCliente(cliente?: Cliente | null, clienteId?: number) {
-    return (
-      cliente?.nome ||
-      cliente?.razaoSocial ||
-      cliente?.nomeFantasia ||
-      `Cliente ${clienteId || ""}`
-    );
-  }
-
-  function abrirNovoDocumento() {
+  function limparFormulario() {
+    setTitulo("");
+    setMensagem("");
+    setPublico("TODOS_CLIENTES");
+    setStatus("RASCUNHO");
     setEditando(null);
-    setNome("");
-    setClienteId("");
-    setTipo("ENVIADO_PARA_CLIENTE");
-    setStatus("PENDENTE");
-    setVencimento("");
-    setArquivo(null);
-    setMensagem("");
+  }
+
+  function abrirNovo() {
+    limparFormulario();
     setMostrarFormulario(true);
   }
 
-  function abrirEditar(documento: Documento) {
-    setEditando(documento);
-    setNome(documento.nome || "");
-    setClienteId(String(documento.clienteId || ""));
-    setTipo(documento.tipo || "ENVIADO_PARA_CLIENTE");
-    setStatus(documento.status || "PENDENTE");
-    setVencimento(
-      documento.vencimento ? documento.vencimento.substring(0, 10) : ""
-    );
-    setArquivo(null);
-    setMensagem("");
+  function abrirEditar(comunicado: Comunicado) {
+    setEditando(comunicado);
+    setTitulo(comunicado.titulo || "");
+    setMensagem(comunicado.mensagem || comunicado.conteudo || "");
+    setPublico((comunicado.publico as PublicoComunicado) || "TODOS_CLIENTES");
+    setStatus((comunicado.status as StatusComunicado) || "RASCUNHO");
     setMostrarFormulario(true);
   }
 
-  async function salvarDocumento(e: React.FormEvent<HTMLFormElement>) {
+  function fecharFormulario() {
+    setMostrarFormulario(false);
+    limparFormulario();
+  }
+
+  async function salvarComunicado(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    if (!clienteId) {
-      setMensagem("Selecione um cliente.");
+    if (!titulo.trim() || !mensagem.trim()) {
+      toast.warning("Informe o título e a mensagem do comunicado.");
       return;
     }
 
-    if (!nome.trim()) {
-      setMensagem("Informe o nome do documento.");
-      return;
-    }
-
-    if (!editando && !arquivo) {
-      setMensagem("Selecione um arquivo.");
-      return;
-    }
+    const toastId = toast.loading(
+      editando ? "Atualizando comunicado..." : "Criando comunicado..."
+    );
 
     try {
-      if (editando && !arquivo) {
-        await apiFetch(`/documentos/${editando.id}`, {
+      const body = {
+        titulo,
+        mensagem,
+        conteudo: mensagem,
+        publico,
+        status,
+      };
+
+      if (editando) {
+        await apiFetch(`/comunicados/${editando.id}`, {
           method: "PUT",
-          body: JSON.stringify({
-            nome,
-            clienteId: Number(clienteId),
-            tipo,
-            status,
-            vencimento: vencimento || undefined,
-          }),
+          body: JSON.stringify(body),
+        });
+
+        toast.success("Comunicado atualizado com sucesso.", {
+          id: toastId,
         });
       } else {
-        const token = localStorage.getItem("token");
-
-        const formData = new FormData();
-        formData.append("nome", nome);
-        formData.append("clienteId", clienteId);
-        formData.append("tipo", tipo);
-        formData.append("status", status);
-
-        if (vencimento) {
-          formData.append("vencimento", vencimento);
-        }
-
-        if (arquivo) {
-          formData.append("arquivo", arquivo);
-        }
-
-        const endpoint = editando
-          ? `${API_URL}/documentos/${editando.id}`
-          : `${API_URL}/documentos`;
-
-        const response = await fetch(endpoint, {
-          method: editando ? "PUT" : "POST",
-          headers: {
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          body: formData,
+        await apiFetch("/comunicados", {
+          method: "POST",
+          body: JSON.stringify(body),
         });
 
-        const data = await response.json().catch(() => null);
-
-        if (!response.ok) {
-          throw new Error(data?.erro || "Erro ao salvar documento.");
-        }
+        toast.success("Comunicado criado com sucesso.", {
+          id: toastId,
+        });
       }
 
-      setMensagem(
-        editando
-          ? "Documento atualizado com sucesso."
-          : "Documento enviado com sucesso."
-      );
-
       setMostrarFormulario(false);
-      setEditando(null);
-      setNome("");
-      setClienteId("");
-      setTipo("ENVIADO_PARA_CLIENTE");
-      setStatus("PENDENTE");
-      setVencimento("");
-      setArquivo(null);
-
-      await carregarDados();
+      limparFormulario();
+      await carregarComunicados();
     } catch (error) {
       console.error(error);
-      setMensagem(
+
+      toast.error(
         editando
-          ? "Erro ao atualizar documento."
-          : "Erro ao enviar documento."
+          ? "Erro ao atualizar comunicado."
+          : "Erro ao criar comunicado.",
+        { id: toastId }
       );
     }
   }
 
-  async function excluirDocumento(id: number) {
-    const confirmou = window.confirm("Deseja excluir este documento?");
+  async function enviarComunicado(comunicado: Comunicado) {
+    const confirmou = window.confirm(
+      `Deseja enviar o comunicado "${comunicado.titulo}" para ${formatarPublico(
+        comunicado.publico
+      )}?`
+    );
+
+    if (!confirmou) return;
+
+    const toastId = toast.loading("Enviando comunicado...");
+
+    try {
+      try {
+        await apiFetch(`/comunicados/${comunicado.id}/enviar`, {
+          method: "PATCH",
+        });
+      } catch {
+        await apiFetch(`/comunicados/${comunicado.id}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            ...comunicado,
+            status: "ENVIADO",
+          }),
+        });
+      }
+
+      toast.success("Comunicado enviado com sucesso.", {
+        id: toastId,
+      });
+
+      await carregarComunicados();
+    } catch (error) {
+      console.error(error);
+
+      toast.error("Erro ao enviar comunicado.", {
+        id: toastId,
+      });
+    }
+  }
+
+  async function excluirComunicado(id: number) {
+    const confirmou = window.confirm("Deseja excluir este comunicado?");
     if (!confirmou) return;
 
     try {
-      await apiFetch(`/documentos/${id}`, {
+      await apiFetch(`/comunicados/${id}`, {
         method: "DELETE",
       });
 
-      setMensagem("Documento excluído com sucesso.");
-      await carregarDados();
+      toast.success("Comunicado excluído com sucesso.");
+      await carregarComunicados();
     } catch (error) {
       console.error(error);
-      setMensagem("Erro ao excluir documento.");
+      toast.error("Erro ao excluir comunicado.");
     }
   }
 
-  function statusClasse(statusDocumento: string) {
-    const s = statusDocumento.toUpperCase();
+  const comunicadosFiltrados = comunicados.filter((item) => {
+    const termo = busca.toLowerCase();
 
-    if (s === "PENDENTE") return "text-yellow-600";
-    if (s === "ENVIADO") return "text-blue-600";
-    if (s === "ATRASADO") return "text-red-600";
-    if (s === "ANALISADO") return "text-purple-600";
-    if (s === "APROVADO") return "text-green-700";
-    if (s === "RECUSADO") return "text-red-700";
+    const correspondeBusca =
+      item.titulo.toLowerCase().includes(termo) ||
+      String(item.mensagem || item.conteudo || "")
+        .toLowerCase()
+        .includes(termo) ||
+      formatarPublico(item.publico).toLowerCase().includes(termo) ||
+      formatarStatus(item.status).toLowerCase().includes(termo);
 
-    return "text-[#172E49]";
-  }
+    const correspondePublico =
+      filtroPublico === "TODOS" || item.publico === filtroPublico;
 
-  function formatarStatus(statusDocumento: string) {
-    return statusDocumento
-      .replaceAll("_", " ")
-      .toLowerCase()
-      .replace(/\b\w/g, (letra) => letra.toUpperCase());
-  }
+    const correspondeStatus =
+      filtroStatus === "TODOS" || item.status === filtroStatus;
 
-  function formatarData(data?: string | null) {
-    if (!data) return "-";
-    return data.substring(0, 10).split("-").reverse().join("/");
-  }
+    return correspondeBusca && correspondePublico && correspondeStatus;
+  });
 
-  function linkArquivo(documento: Documento) {
-    const caminho = documento.caminho || documento.arquivo || "";
+  const total = comunicados.length;
+  const enviados = comunicados.filter((item) => item.status === "ENVIADO").length;
+  const rascunhos = comunicados.filter(
+    (item) => item.status === "RASCUNHO"
+  ).length;
+  const todosClientes = comunicados.filter(
+    (item) => item.publico === "TODOS_CLIENTES"
+  ).length;
 
-    if (!caminho) return "#";
-
-    const arquivoFinal = caminho
-      .replace("uploads\\", "")
-      .replace("uploads/", "");
-
-    return `${API_URL}/uploads/${arquivoFinal}`;
-  }
+  const dadosGrafico = [
+    { nome: "Enviados", valor: enviados, cor: "#16A34A" },
+    { nome: "Rascunhos", valor: rascunhos, cor: "#2563EB" },
+    { nome: "Todos clientes", valor: todosClientes, cor: "#172E49" },
+  ];
 
   return (
     <>
       <Sidebar />
 
-      <main className="ml-[260px] min-h-screen bg-white p-12">
+      <main className="ml-[260px] min-h-screen bg-[#F5F7FA] p-8 xl:p-12">
         <Header
-          title="Documentos"
-          subtitle="Gestão de documentos dos clientes"
+          title="Comunicados"
+          subtitle="Gerencie e envie comunicados para seus clientes"
         />
 
-        {mensagem && (
-          <div className="mb-5 rounded-md bg-[#F5F7FA] p-3 text-sm font-semibold text-[#172E49]">
-            {mensagem}
+        <section className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-gray-500">
+                  Total de comunicados
+                </p>
+                <h3 className="mt-2 text-3xl font-bold text-[#172E49]">
+                  {total}
+                </h3>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#172E49]/10 text-[#172E49]">
+                <Megaphone size={24} />
+              </div>
+            </div>
           </div>
-        )}
+
+          <div className="rounded-2xl border border-green-100 bg-green-50 p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-green-700">
+                  Enviados
+                </p>
+                <h3 className="mt-2 text-3xl font-bold text-green-700">
+                  {enviados}
+                </h3>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-green-700 shadow-sm">
+                <CheckCircle2 size={24} />
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-blue-100 bg-blue-50 p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-blue-700">
+                  Rascunhos
+                </p>
+                <h3 className="mt-2 text-3xl font-bold text-blue-700">
+                  {rascunhos}
+                </h3>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-blue-700 shadow-sm">
+                <FileText size={24} />
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-gray-500">
+                  Para todos clientes
+                </p>
+                <h3 className="mt-2 text-3xl font-bold text-[#172E49]">
+                  {todosClientes}
+                </h3>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#172E49]/10 text-[#172E49]">
+                <UsersRound size={24} />
+              </div>
+            </div>
+          </div>
+        </section>
 
         {!mostrarFormulario ? (
           <>
-            <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-              <div className="mb-4 flex items-center justify-between border-b pb-4">
-                <h2 className="text-lg font-bold">Lista de documentos</h2>
+            <section className="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+              <div className="mb-6 flex flex-col gap-4 border-b border-gray-100 pb-5 xl:flex-row xl:items-center xl:justify-between">
+                <div>
+                  <h2 className="text-xl font-bold text-[#172E49]">
+                    Lista de comunicados
+                  </h2>
+                  <p className="mt-1 text-sm text-gray-500">
+                    Crie, filtre, edite e envie comunicados para grupos de
+                    clientes.
+                  </p>
+                </div>
 
                 <button
                   type="button"
-                  onClick={abrirNovoDocumento}
-                  className="rounded-md bg-[#172E49] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1F3F63]"
+                  onClick={abrirNovo}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-[#172E49] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1F3F63]"
                 >
-                  + Novo documento
+                  <Plus size={18} />
+                  Novo comunicado
                 </button>
               </div>
 
-              <table className="w-full text-center text-sm">
-                <thead>
-                  <tr className="text-gray-600">
-                    <th className="py-4">Cliente</th>
-                    <th>Documento</th>
-                    <th>Status</th>
-                    <th>Vencimento</th>
-                    <th>Ações</th>
-                  </tr>
-                </thead>
+              <div className="mb-5 grid grid-cols-1 gap-3 xl:grid-cols-[1fr_220px_180px]">
+                <div className="relative">
+                  <Search
+                    size={18}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
 
-                <tbody>
-                  {documentos.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={5}
-                        className="py-8 text-center text-gray-500"
-                      >
-                        Nenhum documento cadastrado.
-                      </td>
-                    </tr>
-                  ) : (
-                    documentos.map((doc) => (
-                      <tr key={doc.id} className="bg-gray-50 font-semibold">
-                        <td className="border-b-8 border-white py-4">
-                          {nomeCliente(doc.cliente, doc.clienteId)}
-                        </td>
-
-                        <td className="border-b-8 border-white">{doc.nome}</td>
-
-                        <td
-                          className={`border-b-8 border-white ${statusClasse(
-                            doc.status
-                          )}`}
-                        >
-                          {formatarStatus(doc.status)}
-                        </td>
-
-                        <td className="border-b-8 border-white">
-                          {formatarData(doc.vencimento)}
-                        </td>
-
-                        <td className="border-b-8 border-white">
-                          <div className="flex justify-center gap-4">
-                            <button
-                              type="button"
-                              onClick={() => abrirEditar(doc)}
-                              className="font-semibold text-[#172E49] hover:underline"
-                            >
-                              Editar
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => excluirDocumento(doc.id)}
-                              className="font-semibold text-red-600 hover:underline"
-                            >
-                              Excluir
-                            </button>
-
-                            <a
-                              href={linkArquivo(doc)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="font-semibold text-green-700 hover:underline"
-                            >
-                              Abrir
-                            </a>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </section>
-
-            <section className="mt-8 grid grid-cols-2 gap-6">
-              <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                <h2 className="mb-2 text-lg font-bold text-[#172E49]">
-                  Documentos por status
-                </h2>
-
-                <p className="mb-4 text-sm text-gray-500">
-                  Distribuição dos documentos cadastrados no sistema.
-                </p>
-
-                <div className="h-[300px]">
-                  {dadosStatus.length === 0 ? (
-                    <div className="flex h-full items-center justify-center text-sm text-gray-500">
-                      Nenhum dado disponível para o gráfico.
-                    </div>
-                  ) : (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={dadosStatus}
-                          dataKey="valor"
-                          nameKey="nome"
-                          cx="50%"
-                          cy="50%"
-                          outerRadius={95}
-                          label
-                        >
-                          {dadosStatus.map((item) => (
-                            <Cell key={item.nome} fill={item.cor} />
-                          ))}
-                        </Pie>
-                        <Tooltip />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  )}
+                  <input
+                    value={busca}
+                    onChange={(e) => setBusca(e.target.value)}
+                    placeholder="Buscar por título, mensagem, público ou status..."
+                    className="h-11 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] pl-10 pr-4 text-sm outline-none transition focus:border-[#172E49]"
+                  />
                 </div>
+
+                <select
+                  value={filtroPublico}
+                  onChange={(e) => setFiltroPublico(e.target.value)}
+                  className="h-11 rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 text-sm outline-none transition focus:border-[#172E49]"
+                >
+                  <option value="TODOS">Todos os públicos</option>
+                  <option value="TODOS_CLIENTES">Todos clientes</option>
+                  <option value="PESSOA_FISICA">Pessoa Física</option>
+                  <option value="PESSOA_JURIDICA">Empresas</option>
+                </select>
+
+                <select
+                  value={filtroStatus}
+                  onChange={(e) => setFiltroStatus(e.target.value)}
+                  className="h-11 rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 text-sm outline-none transition focus:border-[#172E49]"
+                >
+                  <option value="TODOS">Todos status</option>
+                  <option value="ENVIADO">Enviado</option>
+                  <option value="RASCUNHO">Rascunho</option>
+                </select>
               </div>
 
-              <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                <h2 className="mb-2 text-lg font-bold text-[#172E49]">
-                  Documentos por tipo
-                </h2>
+              <div className="mb-5 flex items-center gap-2 text-xs font-bold text-[#172E49]">
+                <Filter size={15} />
+                {comunicadosFiltrados.length} resultado
+                {comunicadosFiltrados.length === 1 ? "" : "s"} encontrado
+                {comunicadosFiltrados.length === 1 ? "" : "s"}
+              </div>
 
-                <p className="mb-4 text-sm text-gray-500">
-                  Comparativo entre documentos internos, enviados e recebidos.
-                </p>
+              <div className="overflow-hidden rounded-2xl border border-gray-100">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-[#F5F7FA]">
+                    <tr className="text-gray-600">
+                      <th className="px-5 py-4">Título</th>
+                      <th className="px-5 py-4">Público</th>
+                      <th className="px-5 py-4">Data</th>
+                      <th className="px-5 py-4 text-center">Status</th>
+                      <th className="px-5 py-4 text-center">Ações</th>
+                    </tr>
+                  </thead>
 
-                <div className="h-[300px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={dadosTipo}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="nome" />
-                      <YAxis allowDecimals={false} />
-                      <Tooltip />
+                  <tbody>
+                    {carregando ? (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          className="px-5 py-10 text-center text-gray-500"
+                        >
+                          Carregando comunicados...
+                        </td>
+                      </tr>
+                    ) : comunicadosFiltrados.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          className="px-5 py-10 text-center text-gray-500"
+                        >
+                          Nenhum comunicado encontrado.
+                        </td>
+                      </tr>
+                    ) : (
+                      comunicadosFiltrados.map((item) => (
+                        <tr
+                          key={item.id}
+                          className="border-t border-gray-100 transition hover:bg-[#F5F7FA]"
+                        >
+                          <td className="px-5 py-4 font-semibold text-gray-800">
+                            {item.titulo}
+                          </td>
 
-                      <Bar dataKey="valor" radius={[8, 8, 0, 0]}>
-                        {dadosTipo.map((item) => (
-                          <Cell key={item.nome} fill={item.cor} />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                          <td className="px-5 py-4 text-gray-600">
+                            {formatarPublico(item.publico)}
+                          </td>
+
+                          <td className="px-5 py-4 text-gray-600">
+                            {formatarData(item.dataEnvio || item.criadoEm)}
+                          </td>
+
+                          <td className="px-5 py-4 text-center">
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs font-bold ${corStatus(
+                                item.status
+                              )}`}
+                            >
+                              {formatarStatus(item.status)}
+                            </span>
+                          </td>
+
+                          <td className="px-5 py-4">
+                            <div className="flex justify-center gap-2">
+                              {item.status !== "ENVIADO" && (
+                                <button
+                                  type="button"
+                                  onClick={() => enviarComunicado(item)}
+                                  className="flex items-center gap-1 rounded-lg bg-green-50 px-3 py-2 text-xs font-bold text-green-700 transition hover:bg-green-600 hover:text-white"
+                                >
+                                  <Send size={14} />
+                                  Enviar
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => abrirEditar(item)}
+                                className="flex items-center gap-1 rounded-lg bg-[#172E49]/10 px-3 py-2 text-xs font-bold text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
+                              >
+                                <Edit3 size={14} />
+                                Editar
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => excluirComunicado(item.id)}
+                                className="flex items-center gap-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-600 hover:text-white"
+                              >
+                                <Trash2 size={14} />
+                                Excluir
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section className="mt-8 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+              <h2 className="mb-2 text-lg font-bold text-[#172E49]">
+                Resumo de comunicados
+              </h2>
+
+              <p className="mb-4 text-sm text-gray-500">
+                Comparativo entre comunicados enviados, rascunhos e público
+                geral.
+              </p>
+
+              <div className="h-[320px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={dadosGrafico}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="nome" />
+                    <YAxis allowDecimals={false} />
+                    <Tooltip />
+
+                    <Bar dataKey="valor" radius={[8, 8, 0, 0]}>
+                      {dadosGrafico.map((item) => (
+                        <Cell key={item.nome} fill={item.cor} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
             </section>
           </>
         ) : (
           <form
-            onSubmit={salvarDocumento}
-            className="mx-auto max-w-[760px] rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+            onSubmit={salvarComunicado}
+            className="mx-auto max-w-[820px] rounded-3xl border border-gray-100 bg-white p-6 shadow-sm"
           >
-            <div className="mb-6 flex items-center justify-between border-b pb-4">
-              <h2 className="text-lg font-bold">
-                {editando ? "Editar documento" : "Novo documento"}
-              </h2>
+            <div className="mb-6 flex items-center justify-between border-b border-gray-100 pb-5">
+              <div>
+                <h2 className="text-xl font-bold text-[#172E49]">
+                  {editando ? "Editar comunicado" : "Novo comunicado"}
+                </h2>
+
+                <p className="mt-1 text-sm text-gray-500">
+                  Defina o público-alvo e escreva a mensagem para os clientes.
+                </p>
+              </div>
 
               <button
                 type="button"
-                onClick={() => {
-                  setMostrarFormulario(false);
-                  setEditando(null);
-                  setMensagem("");
-                }}
-                className="rounded-md border border-[#172E49] px-5 py-2 text-sm font-semibold text-[#172E49] hover:bg-[#F5F7FA]"
+                onClick={fecharFormulario}
+                className="flex items-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 transition hover:bg-[#F5F7FA]"
               >
+                <X size={16} />
                 Voltar
               </button>
             </div>
 
-            <label className="text-sm font-bold">Cliente</label>
-
-            <select
-              value={clienteId}
-              onChange={(e) => setClienteId(e.target.value)}
-              className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
-              required
-            >
-              <option value="">Selecione o cliente</option>
-
-              {clientes.map((cliente) => (
-                <option key={cliente.id} value={cliente.id}>
-                  {nomeCliente(cliente)}
-                </option>
-              ))}
-            </select>
-
-            <label className="text-sm font-bold">Nome do documento</label>
+            <label className="text-sm font-bold text-gray-700">Título</label>
 
             <input
-              value={nome}
-              onChange={(e) => setNome(e.target.value)}
-              className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
-              placeholder="Ex: Contrato Social"
+              value={titulo}
+              onChange={(e) => setTitulo(e.target.value)}
+              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
+              placeholder="Ex: Mudança tributária 2026"
               required
             />
 
-            <label className="text-sm font-bold">Tipo</label>
+            <label className="text-sm font-bold text-gray-700">
+              Público-alvo
+            </label>
 
             <select
-              value={tipo}
-              onChange={(e) => setTipo(e.target.value)}
-              className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+              value={publico}
+              onChange={(e) => setPublico(e.target.value as PublicoComunicado)}
+              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
             >
-              <option value="ENVIADO_PARA_CLIENTE">Enviado para cliente</option>
-              <option value="ENVIADO_PELO_CLIENTE">Enviado pelo cliente</option>
-              <option value="INTERNO">Interno</option>
+              <option value="TODOS_CLIENTES">Todos clientes</option>
+              <option value="PESSOA_FISICA">Pessoa Física</option>
+              <option value="PESSOA_JURIDICA">Empresas</option>
             </select>
 
-            <label className="text-sm font-bold">Status do documento</label>
+            <label className="text-sm font-bold text-gray-700">Status</label>
 
             <select
               value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+              onChange={(e) => setStatus(e.target.value as StatusComunicado)}
+              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
             >
-              <option value="PENDENTE">Pendente</option>
+              <option value="RASCUNHO">Rascunho</option>
               <option value="ENVIADO">Enviado</option>
-              <option value="ATRASADO">Atrasado</option>
-              <option value="ANALISADO">Analisado</option>
-              <option value="APROVADO">Aprovado</option>
-              <option value="RECUSADO">Recusado</option>
             </select>
 
-            <label className="text-sm font-bold">Vencimento</label>
+            <label className="text-sm font-bold text-gray-700">Mensagem</label>
 
-            <input
-              type="date"
-              value={vencimento}
-              onChange={(e) => setVencimento(e.target.value)}
-              className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
-            />
-
-            <label className="text-sm font-bold">Arquivo</label>
-
-            <input
-              type="file"
-              onChange={(e) => setArquivo(e.target.files?.[0] || null)}
-              className="mb-5 mt-2 w-full rounded-md border border-dashed border-gray-300 px-4 py-6 outline-none focus:border-[#172E49]"
+            <textarea
+              value={mensagem}
+              onChange={(e) => setMensagem(e.target.value)}
+              className="mb-6 mt-2 min-h-[180px] w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
+              placeholder="Digite aqui o conteúdo do comunicado..."
+              required
             />
 
             <button
               type="submit"
-              className="w-full rounded-md bg-[#172E49] py-3 font-semibold text-white hover:bg-[#1F3F63]"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#172E49] py-3 font-semibold text-white transition hover:bg-[#1F3F63]"
             >
-              {editando ? "Atualizar documento" : "Enviar documento"}
+              <Megaphone size={18} />
+              {editando ? "Atualizar comunicado" : "Salvar comunicado"}
             </button>
           </form>
         )}

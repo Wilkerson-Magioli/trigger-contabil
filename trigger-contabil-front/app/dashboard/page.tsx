@@ -12,6 +12,17 @@ import {
   Cell,
 } from "recharts";
 
+import {
+  CheckCircle2,
+  ClipboardList,
+  UsersRound,
+  UserCheck,
+  BarChart3,
+  ArrowRight,
+} from "lucide-react";
+
+import { toast } from "sonner";
+
 import { Sidebar } from "../../components/Sidebar";
 import { Header } from "../../components/Header";
 import { apiFetch } from "../../services/api";
@@ -35,6 +46,8 @@ type CardResumo = {
   color: string;
   bg: string;
   border: string;
+  icon: React.ReactNode;
+  description: string;
 };
 
 function DashboardCard({
@@ -43,15 +56,46 @@ function DashboardCard({
   color,
   bg,
   border,
+  icon,
+  description,
 }: CardResumo) {
   return (
-    <div className={`rounded-xl border ${border} ${bg} p-6 shadow-sm`}>
-      <p className={`text-sm font-semibold ${color}`}>{label}</p>
+    <div
+      className={`rounded-2xl border ${border} ${bg} p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg`}
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className={`text-sm font-semibold ${color}`}>{label}</p>
 
-      <p className="mt-3 text-3xl font-bold text-[#111827]">
-        {value}
-      </p>
+          <p className="mt-3 text-3xl font-bold text-[#111827]">{value}</p>
+        </div>
+
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/80 text-[#172E49] shadow-sm">
+          {icon}
+        </div>
+      </div>
+
+      <p className="mt-4 text-xs text-gray-500">{description}</p>
     </div>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <>
+      <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
+        {[1, 2, 3, 4].map((item) => (
+          <div
+            key={item}
+            className="h-36 animate-pulse rounded-2xl border border-gray-100 bg-white p-5 shadow-sm"
+          />
+        ))}
+      </section>
+
+      <section className="mt-10 h-[420px] animate-pulse rounded-3xl border border-gray-100 bg-white p-6 shadow-sm" />
+
+      <section className="mt-10 h-[300px] animate-pulse rounded-3xl border border-gray-100 bg-white p-6 shadow-sm" />
+    </>
   );
 }
 
@@ -66,12 +110,10 @@ export default function DashboardPage() {
   });
 
   const [loading, setLoading] = useState(true);
-  const [erro, setErro] = useState("");
 
   async function carregarDashboard() {
     try {
       setLoading(true);
-      setErro("");
 
       const data = await apiFetch("/dashboard/resumo");
 
@@ -105,10 +147,10 @@ export default function DashboardPage() {
     } catch (error) {
       console.error("Erro ao carregar dashboard:", error);
 
-      setErro(
+      toast.error(
         error instanceof Error
           ? error.message
-          : "Erro ao carregar dashboard"
+          : "Erro ao carregar dashboard."
       );
     } finally {
       setLoading(false);
@@ -125,28 +167,36 @@ export default function DashboardPage() {
       value: loading ? "..." : cardsResumo.clientesCadastrados,
       color: "text-[#172E49]",
       bg: "bg-blue-50",
-      border: "border-blue-200",
+      border: "border-blue-100",
+      icon: <UsersRound size={24} />,
+      description: "Total de clientes registrados no sistema",
     },
     {
       label: "Clientes ativos",
       value: loading ? "..." : cardsResumo.clientesAtivos,
       color: "text-green-700",
       bg: "bg-green-50",
-      border: "border-green-200",
+      border: "border-green-100",
+      icon: <UserCheck size={24} />,
+      description: "Clientes disponíveis para atendimento",
     },
     {
       label: "Tarefas abertas",
       value: loading ? "..." : cardsResumo.tarefasAbertas,
       color: "text-yellow-700",
       bg: "bg-yellow-50",
-      border: "border-yellow-200",
+      border: "border-yellow-100",
+      icon: <ClipboardList size={24} />,
+      description: "Demandas pendentes ou em andamento",
     },
     {
       label: "Tarefas concluídas",
       value: loading ? "..." : cardsResumo.tarefasConcluidas,
       color: "text-red-700",
       bg: "bg-red-50",
-      border: "border-red-200",
+      border: "border-red-100",
+      icon: <CheckCircle2 size={24} />,
+      description: "Atividades finalizadas pela equipe",
     },
   ];
 
@@ -177,130 +227,167 @@ export default function DashboardPage() {
     <>
       <Sidebar />
 
-      <main className="ml-[260px] min-h-screen bg-[#F5F7FA] p-12">
-        <Header
-          title="Dashboard"
-          subtitle="Visão geral do sistema"
-        />
+      <main className="ml-[260px] min-h-screen bg-[#F5F7FA] p-8 xl:p-12">
+        <Header title="Dashboard" subtitle="Visão geral do sistema" />
 
-        {erro && (
-          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-            {erro}
+        <section className="mb-8 overflow-hidden rounded-3xl bg-[#172E49] p-8 text-white shadow-sm">
+          <div className="flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-blue-100">
+                Área interna
+              </p>
+
+              <h1 className="mt-2 text-3xl font-bold">
+                Bem-vindo ao Trigger Contábil
+              </h1>
+
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-blue-100">
+                Gerencie clientes, documentos, tarefas e financeiro em uma
+                plataforma integrada para escritórios contábeis.
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-white/10 p-5">
+              <div className="flex items-center gap-3">
+                <BarChart3 size={28} />
+
+                <div>
+                  <p className="text-sm text-blue-100">Resumo operacional</p>
+                  <p className="text-2xl font-bold">
+                    {cardsResumo.clientesCadastrados +
+                      cardsResumo.tarefasAbertas +
+                      cardsResumo.tarefasConcluidas}
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
+        </section>
+
+        {loading ? (
+          <DashboardSkeleton />
+        ) : (
+          <>
+            <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
+              {cards.map((card) => (
+                <DashboardCard
+                  key={card.label}
+                  label={card.label}
+                  value={card.value}
+                  color={card.color}
+                  bg={card.bg}
+                  border={card.border}
+                  icon={card.icon}
+                  description={card.description}
+                />
+              ))}
+            </section>
+
+            <section className="mt-10 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+              <div className="mb-6 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+                <div>
+                  <h2 className="text-xl font-bold text-[#172E49]">
+                    Resumo do sistema
+                  </h2>
+
+                  <p className="mt-1 text-sm text-gray-500">
+                    Indicadores gerais de clientes e tarefas cadastradas.
+                  </p>
+                </div>
+
+                <span className="rounded-full bg-[#172E49]/10 px-4 py-2 text-xs font-bold text-[#172E49]">
+                  Atualizado em tempo real
+                </span>
+              </div>
+
+              <div className="h-[320px] min-h-[320px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={graficoData}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="nome" />
+                    <YAxis allowDecimals={false} />
+                    <Tooltip />
+
+                    <Bar dataKey="valor" radius={[10, 10, 0, 0]}>
+                      {graficoData.map((item) => (
+                        <Cell key={item.nome} fill={item.cor} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </section>
+
+            <section className="mt-10 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+              <div className="mb-5 flex items-center justify-between border-b border-gray-100 pb-4">
+                <div>
+                  <h2 className="text-lg font-bold text-[#172E49]">
+                    Clientes recentes
+                  </h2>
+
+                  <p className="mt-1 text-sm text-gray-500">
+                    Últimos clientes cadastrados no sistema.
+                  </p>
+                </div>
+
+                <a
+                  href="/clientes"
+                  className="flex items-center gap-2 rounded-xl bg-[#172E49] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0f2238]"
+                >
+                  Ver todos
+                  <ArrowRight size={16} />
+                </a>
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border border-gray-100">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-[#F5F7FA]">
+                    <tr className="text-gray-600">
+                      <th className="px-5 py-4">Cliente</th>
+                      <th className="px-5 py-4 text-center">Status</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {clientes.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={2}
+                          className="px-5 py-8 text-center text-gray-500"
+                        >
+                          Nenhum cliente recente.
+                        </td>
+                      </tr>
+                    ) : (
+                      clientes.slice(0, 5).map((cliente) => (
+                        <tr
+                          key={cliente.id}
+                          className="border-t border-gray-100 transition hover:bg-[#F5F7FA]"
+                        >
+                          <td className="px-5 py-4 font-semibold text-gray-800">
+                            {cliente.nome}
+                          </td>
+
+                          <td className="px-5 py-4 text-center">
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs font-bold ${
+                                cliente.status === "Ativo"
+                                  ? "bg-green-100 text-green-700"
+                                  : "bg-yellow-100 text-yellow-700"
+                              }`}
+                            >
+                              {cliente.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </>
         )}
-
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-[#172E49]">
-            Bem-vindo ao Trigger Contábil
-          </h1>
-
-          <p className="mt-2 text-gray-600">
-            Gerencie clientes, documentos, tarefas e financeiro em um único sistema.
-          </p>
-        </div>
-
-        <section className="grid grid-cols-4 gap-5">
-          {cards.map((card) => (
-            <DashboardCard
-              key={card.label}
-              label={card.label}
-              value={card.value}
-              color={card.color}
-              bg={card.bg}
-              border={card.border}
-            />
-          ))}
-        </section>
-
-        <section className="mt-10 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="mb-6">
-            <h2 className="text-xl font-bold text-[#172E49]">
-              Resumo do sistema
-            </h2>
-
-            <p className="mt-1 text-sm text-gray-500">
-              Clientes e tarefas cadastradas no Trigger Contábil
-            </p>
-          </div>
-
-          <div className="h-[320px] min-h-[320px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={graficoData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="nome" />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-
-                <Bar dataKey="valor" radius={[8, 8, 0, 0]}>
-                  {graficoData.map((item) => (
-                    <Cell key={item.nome} fill={item.cor} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-
-        <section className="mt-10 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="mb-5 flex items-center justify-between border-b pb-4">
-            <h2 className="text-lg font-bold">
-              Clientes recentes
-            </h2>
-
-            <a
-              href="/clientes"
-              className="text-sm font-semibold text-[#172E49] hover:underline"
-            >
-              Ver todos
-            </a>
-          </div>
-
-          <table className="w-full text-center text-sm">
-            <thead>
-              <tr className="text-gray-600">
-                <th className="py-4">Cliente</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={2} className="py-8 text-gray-500">
-                    Carregando clientes...
-                  </td>
-                </tr>
-              ) : clientes.length === 0 ? (
-                <tr>
-                  <td colSpan={2} className="py-8 text-gray-500">
-                    Nenhum cliente recente.
-                  </td>
-                </tr>
-              ) : (
-                clientes.slice(0, 5).map((cliente) => (
-                  <tr
-                    key={cliente.id}
-                    className="bg-gray-50 font-semibold"
-                  >
-                    <td className="border-b-8 border-white py-4">
-                      {cliente.nome}
-                    </td>
-
-                    <td
-                      className={`border-b-8 border-white ${
-                        cliente.status === "Ativo"
-                          ? "text-green-600"
-                          : "text-yellow-600"
-                      }`}
-                    >
-                      {cliente.status}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </section>
       </main>
     </>
   );

@@ -1,6 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  Building2,
+  CheckCircle2,
+  Edit3,
+  Plus,
+  Search,
+  Trash2,
+  UserCheck,
+  UsersRound,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+
 import { Sidebar } from "../../components/Sidebar";
 import { Header } from "../../components/Header";
 import { ClientesBarChart } from "../../components/charts/ClientesBarChart";
@@ -18,12 +31,14 @@ export type Cliente = {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 
-function corStatus(status: Cliente["status"]) {
-  return status === "Ativo" ? "text-green-600" : "text-yellow-600";
-}
-
 function limparCnpj(cnpj: string) {
   return cnpj.replace(/\D/g, "");
+}
+
+function corStatus(status: Cliente["status"]) {
+  return status === "Ativo"
+    ? "bg-green-100 text-green-700"
+    : "bg-yellow-100 text-yellow-700";
 }
 
 export default function ClientesPage() {
@@ -37,10 +52,13 @@ export default function ClientesPage() {
   const [email, setEmail] = useState("");
   const [telefone, setTelefone] = useState("");
   const [status, setStatus] = useState<"Ativo" | "Inativo">("Ativo");
-  const [mensagem, setMensagem] = useState("");
+  const [busca, setBusca] = useState("");
+  const [carregando, setCarregando] = useState(true);
 
   async function carregarClientes() {
     try {
+      setCarregando(true);
+
       const data = await apiFetch("/clientes");
 
       const formatados: Cliente[] = Array.isArray(data)
@@ -72,7 +90,9 @@ export default function ClientesPage() {
     } catch (error) {
       console.error(error);
       setClientes([]);
-      setMensagem("Erro ao carregar clientes.");
+      toast.error("Erro ao carregar clientes.");
+    } finally {
+      setCarregando(false);
     }
   }
 
@@ -84,11 +104,11 @@ export default function ClientesPage() {
     const cnpjLimpo = limparCnpj(cnpj);
 
     if (cnpjLimpo.length !== 14) {
-      setMensagem("Informe um CNPJ válido com 14 dígitos.");
+      toast.warning("Informe um CNPJ válido com 14 dígitos.");
       return;
     }
 
-    setMensagem("Consultando CNPJ...");
+    const toastId = toast.loading("Consultando CNPJ...");
 
     try {
       const resposta = await fetch(`${API_URL}/clientes/cnpj/${cnpjLimpo}`);
@@ -103,10 +123,14 @@ export default function ClientesPage() {
       setEmail(data.email || "");
       setTelefone(data.telefone || "");
 
-      setMensagem("Dados encontrados e preenchidos automaticamente.");
+      toast.success("Dados encontrados e preenchidos automaticamente.", {
+        id: toastId,
+      });
     } catch (error) {
       console.error(error);
-      setMensagem("Não foi possível consultar o CNPJ.");
+      toast.error("Não foi possível consultar o CNPJ.", {
+        id: toastId,
+      });
     }
   }
 
@@ -118,7 +142,6 @@ export default function ClientesPage() {
     setEmail("");
     setTelefone("");
     setStatus("Ativo");
-    setMensagem("");
     setMostrarFormulario(true);
   }
 
@@ -130,8 +153,12 @@ export default function ClientesPage() {
     setEmail(cliente.email || "");
     setTelefone(cliente.telefone || "");
     setStatus(cliente.status);
-    setMensagem("");
     setMostrarFormulario(true);
+  }
+
+  function fecharFormulario() {
+    setMostrarFormulario(false);
+    setClienteEditando(null);
   }
 
   async function salvarCliente(e: React.FormEvent<HTMLFormElement>) {
@@ -154,7 +181,7 @@ export default function ClientesPage() {
           }),
         });
 
-        setMensagem("Cliente atualizado com sucesso.");
+        toast.success("Cliente atualizado com sucesso.");
       } else {
         await apiFetch("/clientes", {
           method: "POST",
@@ -169,7 +196,7 @@ export default function ClientesPage() {
           }),
         });
 
-        setMensagem("Cliente cadastrado com sucesso.");
+        toast.success("Cliente cadastrado com sucesso.");
       }
 
       setMostrarFormulario(false);
@@ -177,7 +204,8 @@ export default function ClientesPage() {
       await carregarClientes();
     } catch (error) {
       console.error(error);
-      setMensagem(
+
+      toast.error(
         clienteEditando
           ? "Erro ao atualizar cliente."
           : "Erro ao salvar cliente."
@@ -197,135 +225,255 @@ export default function ClientesPage() {
         method: "DELETE",
       });
 
-      setMensagem("Cliente inativado com sucesso.");
+      toast.success("Cliente inativado com sucesso.");
       await carregarClientes();
     } catch (error) {
       console.error(error);
-      setMensagem("Erro ao inativar cliente.");
+      toast.error("Erro ao inativar cliente.");
     }
   }
+
+  const clientesFiltrados = clientes.filter((cliente) => {
+    const termo = busca.toLowerCase();
+
+    return (
+      cliente.nome.toLowerCase().includes(termo) ||
+      cliente.cnpj.toLowerCase().includes(termo) ||
+      cliente.regime.toLowerCase().includes(termo) ||
+      cliente.status.toLowerCase().includes(termo)
+    );
+  });
+
+  const totalClientes = clientes.length;
+  const clientesAtivos = clientes.filter(
+    (cliente) => cliente.status === "Ativo"
+  ).length;
+  const clientesInativos = clientes.filter(
+    (cliente) => cliente.status === "Inativo"
+  ).length;
 
   return (
     <>
       <Sidebar />
 
-      <main className="ml-[260px] min-h-screen bg-white p-12">
+      <main className="ml-[260px] min-h-screen bg-[#F5F7FA] p-8 xl:p-12">
         <Header title="Clientes" subtitle="Gerenciamento de clientes" />
 
-        {mensagem && (
-          <div className="mb-5 rounded-md bg-[#F5F7FA] p-3 text-sm font-semibold text-[#172E49]">
-            {mensagem}
+        <section className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-3">
+          <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-gray-500">
+                  Total de clientes
+                </p>
+                <h3 className="mt-2 text-3xl font-bold text-[#172E49]">
+                  {totalClientes}
+                </h3>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#172E49]/10 text-[#172E49]">
+                <UsersRound size={24} />
+              </div>
+            </div>
           </div>
-        )}
+
+          <div className="rounded-2xl border border-green-100 bg-green-50 p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-green-700">
+                  Clientes ativos
+                </p>
+                <h3 className="mt-2 text-3xl font-bold text-green-700">
+                  {clientesAtivos}
+                </h3>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-green-700 shadow-sm">
+                <UserCheck size={24} />
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-yellow-100 bg-yellow-50 p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-yellow-700">
+                  Clientes inativos
+                </p>
+                <h3 className="mt-2 text-3xl font-bold text-yellow-700">
+                  {clientesInativos}
+                </h3>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-yellow-700 shadow-sm">
+                <Building2 size={24} />
+              </div>
+            </div>
+          </div>
+        </section>
 
         {!mostrarFormulario ? (
-          <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-            <div className="mb-4 flex items-center justify-between border-b pb-4">
-              <h2 className="text-lg font-bold">Lista de clientes</h2>
+          <section className="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+            <div className="mb-6 flex flex-col gap-4 border-b border-gray-100 pb-5 xl:flex-row xl:items-center xl:justify-between">
+              <div>
+                <h2 className="text-xl font-bold text-[#172E49]">
+                  Lista de clientes
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Consulte, edite e gerencie os clientes cadastrados.
+                </p>
+              </div>
 
               <button
                 type="button"
                 onClick={abrirNovoCliente}
-                className="rounded-md bg-[#172E49] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1F3F63]"
+                className="flex items-center justify-center gap-2 rounded-xl bg-[#172E49] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1F3F63]"
               >
-                + Novo cliente
+                <Plus size={18} />
+                Novo cliente
               </button>
             </div>
 
-            <table className="w-full text-center text-sm">
-              <thead>
-                <tr className="text-gray-600">
-                  <th className="py-4">Cliente</th>
-                  <th>CNPJ</th>
-                  <th>Regime</th>
-                  <th>Status</th>
-                  <th>Ações</th>
-                </tr>
-              </thead>
+            <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <div className="relative w-full md:max-w-md">
+                <Search
+                  size={18}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                />
 
-              <tbody>
-                {clientes.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-8 text-gray-500">
-                      Nenhum cliente cadastrado.
-                    </td>
+                <input
+                  value={busca}
+                  onChange={(e) => setBusca(e.target.value)}
+                  placeholder="Buscar por nome, CNPJ, regime ou status..."
+                  className="h-11 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] pl-10 pr-4 text-sm outline-none transition focus:border-[#172E49]"
+                />
+              </div>
+
+              <span className="rounded-full bg-[#172E49]/10 px-4 py-2 text-xs font-bold text-[#172E49]">
+                {clientesFiltrados.length} resultado
+                {clientesFiltrados.length === 1 ? "" : "s"}
+              </span>
+            </div>
+
+            <div className="overflow-hidden rounded-2xl border border-gray-100">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-[#F5F7FA]">
+                  <tr className="text-gray-600">
+                    <th className="px-5 py-4">Cliente</th>
+                    <th className="px-5 py-4">CNPJ</th>
+                    <th className="px-5 py-4">Regime</th>
+                    <th className="px-5 py-4 text-center">Status</th>
+                    <th className="px-5 py-4 text-center">Ações</th>
                   </tr>
-                ) : (
-                  clientes.map((cliente) => (
-                    <tr key={cliente.id} className="bg-gray-50 font-semibold">
-                      <td className="border-b-8 border-white py-4">
-                        {cliente.nome}
-                      </td>
+                </thead>
 
-                      <td className="border-b-8 border-white">{cliente.cnpj}</td>
-
-                      <td className="border-b-8 border-white">
-                        {cliente.regime}
-                      </td>
-
+                <tbody>
+                  {carregando ? (
+                    <tr>
                       <td
-                        className={`border-b-8 border-white ${corStatus(
-                          cliente.status
-                        )}`}
+                        colSpan={5}
+                        className="px-5 py-10 text-center text-gray-500"
                       >
-                        {cliente.status}
-                      </td>
-
-                      <td className="border-b-8 border-white">
-                        <div className="flex justify-center gap-4">
-                          <button
-                            type="button"
-                            onClick={() => abrirEditarCliente(cliente)}
-                            className="font-semibold text-[#172E49] hover:underline"
-                          >
-                            Editar
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => excluirCliente(cliente)}
-                            className="font-semibold text-red-600 hover:underline"
-                          >
-                            Inativar
-                          </button>
-                        </div>
+                        Carregando clientes...
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : clientesFiltrados.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="px-5 py-10 text-center text-gray-500"
+                      >
+                        Nenhum cliente encontrado.
+                      </td>
+                    </tr>
+                  ) : (
+                    clientesFiltrados.map((cliente) => (
+                      <tr
+                        key={cliente.id}
+                        className="border-t border-gray-100 transition hover:bg-[#F5F7FA]"
+                      >
+                        <td className="px-5 py-4 font-semibold text-gray-800">
+                          {cliente.nome}
+                        </td>
+
+                        <td className="px-5 py-4 text-gray-600">
+                          {cliente.cnpj}
+                        </td>
+
+                        <td className="px-5 py-4 text-gray-600">
+                          {cliente.regime}
+                        </td>
+
+                        <td className="px-5 py-4 text-center">
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-bold ${corStatus(
+                              cliente.status
+                            )}`}
+                          >
+                            {cliente.status}
+                          </span>
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <div className="flex justify-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => abrirEditarCliente(cliente)}
+                              className="flex items-center gap-1 rounded-lg bg-[#172E49]/10 px-3 py-2 text-xs font-bold text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
+                            >
+                              <Edit3 size={14} />
+                              Editar
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => excluirCliente(cliente)}
+                              className="flex items-center gap-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-600 hover:text-white"
+                            >
+                              <Trash2 size={14} />
+                              Inativar
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </section>
         ) : (
           <form
             onSubmit={salvarCliente}
-            className="mx-auto max-w-[760px] rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+            className="mx-auto max-w-[820px] rounded-3xl border border-gray-100 bg-white p-6 shadow-sm"
           >
-            <div className="mb-6 flex items-center justify-between border-b pb-4">
-              <h2 className="text-lg font-bold">
-                {clienteEditando ? "Editar cliente" : "Novo cliente"}
-              </h2>
+            <div className="mb-6 flex items-center justify-between border-b border-gray-100 pb-5">
+              <div>
+                <h2 className="text-xl font-bold text-[#172E49]">
+                  {clienteEditando ? "Editar cliente" : "Novo cliente"}
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Preencha os dados cadastrais do cliente.
+                </p>
+              </div>
 
               <button
                 type="button"
-                onClick={() => {
-                  setMensagem("");
-                  setMostrarFormulario(false);
-                  setClienteEditando(null);
-                }}
-                className="rounded-md border border-[#172E49] px-5 py-2 text-sm font-semibold text-[#172E49] hover:bg-[#F5F7FA]"
+                onClick={fecharFormulario}
+                className="flex items-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 transition hover:bg-[#F5F7FA]"
               >
+                <X size={16} />
                 Voltar
               </button>
             </div>
 
-            <label className="text-sm font-bold">CNPJ</label>
+            <label className="text-sm font-bold text-gray-700">CNPJ</label>
 
-            <div className="mb-4 mt-2 flex gap-3">
+            <div className="mb-4 mt-2 flex flex-col gap-3 md:flex-row">
               <input
                 value={cnpj}
                 onChange={(e) => setCnpj(e.target.value)}
-                className="w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+                className="w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
                 placeholder="00.000.000/0000-00"
                 required
               />
@@ -333,56 +481,60 @@ export default function ClientesPage() {
               <button
                 type="button"
                 onClick={consultarCnpj}
-                className="rounded-md bg-[#172E49] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1F3F63]"
+                className="rounded-xl bg-[#172E49] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1F3F63]"
               >
                 Consultar
               </button>
             </div>
 
-            <label className="text-sm font-bold">Razão social / Nome</label>
+            <label className="text-sm font-bold text-gray-700">
+              Razão social / Nome
+            </label>
 
             <input
               value={nome}
               onChange={(e) => setNome(e.target.value)}
-              className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
               required
             />
 
-            <label className="text-sm font-bold">Regime / Tipo</label>
+            <label className="text-sm font-bold text-gray-700">
+              Regime / Tipo
+            </label>
 
             <input
               value={regime}
               onChange={(e) => setRegime(e.target.value)}
-              className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
             />
 
-            <label className="text-sm font-bold">E-mail</label>
+            <label className="text-sm font-bold text-gray-700">E-mail</label>
 
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
               placeholder="cliente@empresa.com"
             />
 
-            <label className="text-sm font-bold">Telefone</label>
+            <label className="text-sm font-bold text-gray-700">Telefone</label>
 
             <input
               value={telefone}
               onChange={(e) => setTelefone(e.target.value)}
-              className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
               placeholder="(00) 00000-0000"
             />
 
-            <label className="text-sm font-bold">Status</label>
+            <label className="text-sm font-bold text-gray-700">Status</label>
 
             <select
               value={status}
               onChange={(e) =>
                 setStatus(e.target.value as "Ativo" | "Inativo")
               }
-              className="mb-5 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+              className="mb-6 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
             >
               <option value="Ativo">Ativo</option>
               <option value="Inativo">Inativo</option>
@@ -390,14 +542,17 @@ export default function ClientesPage() {
 
             <button
               type="submit"
-              className="w-full rounded-md bg-[#172E49] py-3 font-semibold text-white hover:bg-[#1F3F63]"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#172E49] py-3 font-semibold text-white transition hover:bg-[#1F3F63]"
             >
+              <CheckCircle2 size={18} />
               {clienteEditando ? "Atualizar cliente" : "Salvar cliente"}
             </button>
           </form>
         )}
 
-        <ClientesBarChart clientes={clientes} />
+        <section className="mt-10 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+          <ClientesBarChart clientes={clientes} />
+        </section>
       </main>
     </>
   );

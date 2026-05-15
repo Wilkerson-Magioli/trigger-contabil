@@ -33,6 +33,20 @@ export async function criarNotificacao(req: AuthRequest, res: Response) {
 
     const tipoNormalizado = normalizarTipo(tipo);
 
+    let usuarioDestinoId: number | null = null;
+
+    if (emailDestino) {
+      const usuarioDestino = await prisma.usuario.findUnique({
+        where: {
+          email: emailDestino
+        }
+      });
+
+      if (usuarioDestino) {
+        usuarioDestinoId = usuarioDestino.id;
+      }
+    }
+
     let enviadaEmail = false;
 
     if (emailDestino) {
@@ -56,7 +70,7 @@ export async function criarNotificacao(req: AuthRequest, res: Response) {
         tipo: tipoNormalizado,
         mensagem,
         emailDestino: emailDestino || null,
-        usuarioId: req.usuario?.id || null,
+        usuarioId: usuarioDestinoId,
         enviadaEmail,
         lida: false
       }

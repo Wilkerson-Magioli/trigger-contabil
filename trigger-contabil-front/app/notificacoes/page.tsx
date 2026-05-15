@@ -13,6 +13,21 @@ import {
   Cell,
 } from "recharts";
 
+import {
+  Bell,
+  BellRing,
+  CheckCircle2,
+  Eye,
+  Mail,
+  Plus,
+  Search,
+  Send,
+  Trash2,
+  X,
+} from "lucide-react";
+
+import { toast } from "sonner";
+
 import { Sidebar } from "../../components/Sidebar";
 import { Header } from "../../components/Header";
 import { apiFetch } from "../../services/api";
@@ -28,7 +43,7 @@ type Notificacao = {
 };
 
 function corStatus(lida: boolean) {
-  return lida ? "text-green-600" : "text-yellow-600";
+  return lida ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700";
 }
 
 function formatarData(data?: string) {
@@ -40,7 +55,8 @@ function formatarData(data?: string) {
 export default function NotificacoesPage() {
   const [notificacoes, setNotificacoes] = useState<Notificacao[]>([]);
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
-  const [mensagemTela, setMensagemTela] = useState("");
+  const [carregando, setCarregando] = useState(true);
+  const [busca, setBusca] = useState("");
 
   const [tipo, setTipo] = useState("Sistema");
   const [mensagem, setMensagem] = useState("");
@@ -48,15 +64,17 @@ export default function NotificacoesPage() {
 
   async function carregarNotificacoes() {
     try {
+      setCarregando(true);
+
       const data = await apiFetch("/notificacoes");
 
       setNotificacoes(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error(error);
-
-      setMensagemTela("Erro ao carregar notificações.");
-
+      toast.error("Erro ao carregar notificações.");
       setNotificacoes([]);
+    } finally {
+      setCarregando(false);
     }
   }
 
@@ -70,76 +88,69 @@ export default function NotificacoesPage() {
     setEmailDestino("");
   }
 
-  async function criarNovaNotificacao(
-    e: React.FormEvent<HTMLFormElement>
-  ) {
+  function abrirFormulario() {
+    limparFormulario();
+    setMostrarFormulario(true);
+  }
+
+  function fecharFormulario() {
+    setMostrarFormulario(false);
+    limparFormulario();
+  }
+
+  async function criarNovaNotificacao(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     if (!tipo || !mensagem) {
-      setMensagemTela(
-        "Informe o tipo e a mensagem da notificação."
-      );
-
+      toast.warning("Informe o tipo e a mensagem da notificação.");
       return;
     }
+
+    const toastId = toast.loading("Criando notificação...");
 
     try {
       await apiFetch("/notificacoes", {
         method: "POST",
-
         body: JSON.stringify({
           tipo,
           mensagem,
-          emailDestino:
-            emailDestino || undefined,
+          emailDestino: emailDestino || undefined,
         }),
       });
 
-      setMensagemTela(
-        "Notificação criada com sucesso."
-      );
+      toast.success("Notificação criada com sucesso.", {
+        id: toastId,
+      });
 
       setMostrarFormulario(false);
-
       limparFormulario();
 
       await carregarNotificacoes();
     } catch (error) {
       console.error(error);
 
-      setMensagemTela(
-        "Erro ao criar notificação."
-      );
+      toast.error("Erro ao criar notificação.", {
+        id: toastId,
+      });
     }
   }
 
   async function marcarLida(id: number) {
     try {
-      await apiFetch(
-        `/notificacoes/${id}/lida`,
-        {
-          method: "PATCH",
-        }
-      );
+      await apiFetch(`/notificacoes/${id}/lida`, {
+        method: "PATCH",
+      });
 
-      setMensagemTela(
-        "Notificação marcada como lida."
-      );
-
+      toast.success("Notificação marcada como lida.");
       await carregarNotificacoes();
     } catch (error) {
       console.error(error);
-
-      setMensagemTela(
-        "Erro ao marcar notificação como lida."
-      );
+      toast.error("Erro ao marcar notificação como lida.");
     }
   }
 
   async function excluirNotificacao(id: number) {
-    const confirmou = window.confirm(
-      "Deseja excluir esta notificação?"
-    );
+    const confirmou = window.confirm("Deseja excluir esta notificação?");
 
     if (!confirmou) return;
 
@@ -148,26 +159,17 @@ export default function NotificacoesPage() {
         method: "DELETE",
       });
 
-      setMensagemTela(
-        "Notificação excluída com sucesso."
-      );
-
+      toast.success("Notificação excluída com sucesso.");
       await carregarNotificacoes();
     } catch (error) {
       console.error(error);
-
-      setMensagemTela(
-        "Erro ao excluir notificação."
-      );
+      toast.error("Erro ao excluir notificação.");
     }
   }
 
-  const totalLidas = notificacoes.filter(
-    (item) => item.lida
-  ).length;
-
-  const totalNaoLidas =
-    notificacoes.length - totalLidas;
+  const totalLidas = notificacoes.filter((item) => item.lida).length;
+  const totalNaoLidas = notificacoes.length - totalLidas;
+  const totalEmail = notificacoes.filter((item) => item.enviadaEmail).length;
 
   const dadosStatus = [
     {
@@ -175,7 +177,6 @@ export default function NotificacoesPage() {
       valor: totalLidas,
       cor: "#16A34A",
     },
-
     {
       nome: "Não lidas",
       valor: totalNaoLidas,
@@ -183,156 +184,239 @@ export default function NotificacoesPage() {
     },
   ];
 
+  const notificacoesFiltradas = notificacoes.filter((item) => {
+    const termo = busca.toLowerCase();
+
+    return (
+      item.tipo.toLowerCase().includes(termo) ||
+      item.mensagem.toLowerCase().includes(termo) ||
+      String(item.emailDestino || "").toLowerCase().includes(termo) ||
+      (item.lida ? "lida" : "não lida").toLowerCase().includes(termo)
+    );
+  });
+
   return (
     <>
       <Sidebar />
 
-      <main className="ml-[260px] min-h-screen bg-white p-12">
+      <main className="ml-[260px] min-h-screen bg-[#F5F7FA] p-8 xl:p-12">
         <Header
           title="Notificações"
           subtitle="Acompanhamento de alertas e avisos do sistema"
         />
 
-        {mensagemTela && (
-          <div className="mb-5 rounded-md bg-[#F5F7FA] p-3 text-sm font-semibold text-[#172E49]">
-            {mensagemTela}
+        <section className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-gray-500">
+                  Total de notificações
+                </p>
+                <h3 className="mt-2 text-3xl font-bold text-[#172E49]">
+                  {notificacoes.length}
+                </h3>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#172E49]/10 text-[#172E49]">
+                <Bell size={24} />
+              </div>
+            </div>
           </div>
-        )}
+
+          <div className="rounded-2xl border border-yellow-100 bg-yellow-50 p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-yellow-700">
+                  Não lidas
+                </p>
+                <h3 className="mt-2 text-3xl font-bold text-yellow-700">
+                  {totalNaoLidas}
+                </h3>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-yellow-700 shadow-sm">
+                <BellRing size={24} />
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-green-100 bg-green-50 p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-green-700">Lidas</p>
+                <h3 className="mt-2 text-3xl font-bold text-green-700">
+                  {totalLidas}
+                </h3>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-green-700 shadow-sm">
+                <CheckCircle2 size={24} />
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-blue-100 bg-blue-50 p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-[#172E49]">
+                  Enviadas por e-mail
+                </p>
+                <h3 className="mt-2 text-3xl font-bold text-[#172E49]">
+                  {totalEmail}
+                </h3>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#172E49] shadow-sm">
+                <Mail size={24} />
+              </div>
+            </div>
+          </div>
+        </section>
 
         {!mostrarFormulario ? (
           <>
-            <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-              <div className="mb-4 flex items-center justify-between border-b pb-4">
-                <h2 className="text-lg font-bold">
-                  Lista de notificações
-                </h2>
+            <section className="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+              <div className="mb-6 flex flex-col gap-4 border-b border-gray-100 pb-5 xl:flex-row xl:items-center xl:justify-between">
+                <div>
+                  <h2 className="text-xl font-bold text-[#172E49]">
+                    Lista de notificações
+                  </h2>
+
+                  <p className="mt-1 text-sm text-gray-500">
+                    Consulte alertas internos, mensagens e avisos enviados pelo
+                    sistema.
+                  </p>
+                </div>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    limparFormulario();
-
-                    setMensagemTela("");
-
-                    setMostrarFormulario(
-                      true
-                    );
-                  }}
-                  className="rounded-md bg-[#172E49] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1F3F63]"
+                  onClick={abrirFormulario}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-[#172E49] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1F3F63]"
                 >
-                  + Nova notificação
+                  <Plus size={18} />
+                  Nova notificação
                 </button>
               </div>
 
-              <table className="w-full text-center text-sm">
-                <thead>
-                  <tr className="text-gray-600">
-                    <th className="py-4">
-                      Tipo
-                    </th>
+              <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div className="relative w-full md:max-w-md">
+                  <Search
+                    size={18}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
 
-                    <th>Mensagem</th>
+                  <input
+                    value={busca}
+                    onChange={(e) => setBusca(e.target.value)}
+                    placeholder="Buscar por tipo, mensagem, e-mail ou status..."
+                    className="h-11 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] pl-10 pr-4 text-sm outline-none transition focus:border-[#172E49]"
+                  />
+                </div>
 
-                    <th>E-mail</th>
+                <span className="rounded-full bg-[#172E49]/10 px-4 py-2 text-xs font-bold text-[#172E49]">
+                  {notificacoesFiltradas.length} resultado
+                  {notificacoesFiltradas.length === 1 ? "" : "s"}
+                </span>
+              </div>
 
-                    <th>Data</th>
-
-                    <th>Status</th>
-
-                    <th>Ações</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {notificacoes.length ===
-                  0 ? (
-                    <tr>
-                      <td
-                        colSpan={6}
-                        className="py-8 text-gray-500"
-                      >
-                        Nenhuma
-                        notificação
-                        cadastrada.
-                      </td>
+              <div className="overflow-hidden rounded-2xl border border-gray-100">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-[#F5F7FA]">
+                    <tr className="text-gray-600">
+                      <th className="px-5 py-4">Tipo</th>
+                      <th className="px-5 py-4">Mensagem</th>
+                      <th className="px-5 py-4">E-mail</th>
+                      <th className="px-5 py-4">Data</th>
+                      <th className="px-5 py-4 text-center">Status</th>
+                      <th className="px-5 py-4 text-center">Ações</th>
                     </tr>
-                  ) : (
-                    notificacoes.map(
-                      (item) => (
+                  </thead>
+
+                  <tbody>
+                    {carregando ? (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="px-5 py-10 text-center text-gray-500"
+                        >
+                          Carregando notificações...
+                        </td>
+                      </tr>
+                    ) : notificacoesFiltradas.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="px-5 py-10 text-center text-gray-500"
+                        >
+                          Nenhuma notificação encontrada.
+                        </td>
+                      </tr>
+                    ) : (
+                      notificacoesFiltradas.map((item) => (
                         <tr
                           key={item.id}
-                          className="bg-gray-50 font-semibold"
+                          className="border-t border-gray-100 transition hover:bg-[#F5F7FA]"
                         >
-                          <td className="border-b-8 border-white py-4">
+                          <td className="px-5 py-4 font-semibold text-gray-800">
                             {item.tipo}
                           </td>
 
-                          <td className="border-b-8 border-white">
-                            {
-                              item.mensagem
-                            }
+                          <td className="max-w-[360px] px-5 py-4 text-gray-600">
+                            <span className="line-clamp-2">
+                              {item.mensagem}
+                            </span>
                           </td>
 
-                          <td className="border-b-8 border-white">
-                            {item.emailDestino ||
-                              "-"}
+                          <td className="px-5 py-4 text-gray-600">
+                            {item.emailDestino || "-"}
                           </td>
 
-                          <td className="border-b-8 border-white">
-                            {formatarData(
-                              item.criadoEm
-                            )}
+                          <td className="px-5 py-4 text-gray-600">
+                            {formatarData(item.criadoEm)}
                           </td>
 
-                          <td
-                            className={`border-b-8 border-white ${corStatus(
-                              item.lida
-                            )}`}
-                          >
-                            {item.lida
-                              ? "Lida"
-                              : "Não lida"}
+                          <td className="px-5 py-4 text-center">
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs font-bold ${corStatus(
+                                item.lida
+                              )}`}
+                            >
+                              {item.lida ? "Lida" : "Não lida"}
+                            </span>
                           </td>
 
-                          <td className="border-b-8 border-white">
-                            <div className="flex justify-center gap-4">
+                          <td className="px-5 py-4">
+                            <div className="flex justify-center gap-2">
                               {!item.lida && (
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    marcarLida(
-                                      item.id
-                                    )
-                                  }
-                                  className="font-semibold text-[#172E49] hover:underline"
+                                  onClick={() => marcarLida(item.id)}
+                                  className="flex items-center gap-1 rounded-lg bg-[#172E49]/10 px-3 py-2 text-xs font-bold text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
                                 >
-                                  Marcar
-                                  lida
+                                  <Eye size={14} />
+                                  Marcar lida
                                 </button>
                               )}
 
                               <button
                                 type="button"
-                                onClick={() =>
-                                  excluirNotificacao(
-                                    item.id
-                                  )
-                                }
-                                className="font-semibold text-red-600 hover:underline"
+                                onClick={() => excluirNotificacao(item.id)}
+                                className="flex items-center gap-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-600 hover:text-white"
                               >
+                                <Trash2 size={14} />
                                 Excluir
                               </button>
                             </div>
                           </td>
                         </tr>
-                      )
-                    )
-                  )}
-                </tbody>
-              </table>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </section>
 
-            <section className="mt-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+            <section className="mt-8 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
               <h2 className="mb-2 text-lg font-bold text-[#172E49]">
                 Lidas x Não lidas
               </h2>
@@ -342,44 +426,17 @@ export default function NotificacoesPage() {
               </p>
 
               <div className="h-[320px]">
-                <ResponsiveContainer
-                  width="100%"
-                  height="100%"
-                >
-                  <BarChart
-                    data={dadosStatus}
-                  >
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={dadosStatus}>
                     <CartesianGrid strokeDasharray="3 3" />
-
                     <XAxis dataKey="nome" />
-
                     <YAxis allowDecimals={false} />
-
                     <Tooltip />
 
-                    <Bar
-                      dataKey="valor"
-                      radius={[
-                        8,
-                        8,
-                        0,
-                        0,
-                      ]}
-                    >
-                      {dadosStatus.map(
-                        (
-                          item
-                        ) => (
-                          <Cell
-                            key={
-                              item.nome
-                            }
-                            fill={
-                              item.cor
-                            }
-                          />
-                        )
-                      )}
+                    <Bar dataKey="valor" radius={[8, 8, 0, 0]}>
+                      {dadosStatus.map((item) => (
+                        <Cell key={item.nome} fill={item.cor} />
+                      ))}
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
@@ -388,103 +445,71 @@ export default function NotificacoesPage() {
           </>
         ) : (
           <form
-            onSubmit={
-              criarNovaNotificacao
-            }
-            className="mx-auto max-w-[720px] rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+            onSubmit={criarNovaNotificacao}
+            className="mx-auto max-w-[760px] rounded-3xl border border-gray-100 bg-white p-6 shadow-sm"
           >
-            <div className="mb-6 flex items-center justify-between border-b pb-4">
-              <h2 className="text-lg font-bold">
-                Nova notificação
-              </h2>
+            <div className="mb-6 flex items-center justify-between border-b border-gray-100 pb-5">
+              <div>
+                <h2 className="text-xl font-bold text-[#172E49]">
+                  Nova notificação
+                </h2>
+
+                <p className="mt-1 text-sm text-gray-500">
+                  Cadastre um alerta interno ou mensagem para envio por e-mail.
+                </p>
+              </div>
 
               <button
                 type="button"
-                onClick={() => {
-                  setMostrarFormulario(
-                    false
-                  );
-
-                  limparFormulario();
-
-                  setMensagemTela("");
-                }}
-                className="rounded-md border border-[#172E49] px-5 py-2 text-sm font-semibold text-[#172E49] hover:bg-[#F5F7FA]"
+                onClick={fecharFormulario}
+                className="flex items-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 transition hover:bg-[#F5F7FA]"
               >
+                <X size={16} />
                 Voltar
               </button>
             </div>
 
-            <label className="text-sm font-bold">
-              Tipo
-            </label>
+            <label className="text-sm font-bold text-gray-700">Tipo</label>
 
             <select
               value={tipo}
-              onChange={(e) =>
-                setTipo(
-                  e.target.value
-                )
-              }
-              className="mb-4 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+              onChange={(e) => setTipo(e.target.value)}
+              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
             >
-              <option value="Sistema">
-                Sistema
-              </option>
-
-              <option value="Prazo">
-                Prazo
-              </option>
-
-              <option value="Financeiro">
-                Financeiro
-              </option>
-
-              <option value="Documento">
-                Documento
-              </option>
-
-              <option value="Cliente">
-                Cliente
-              </option>
+              <option value="Sistema">Sistema</option>
+              <option value="Prazo">Prazo</option>
+              <option value="Financeiro">Financeiro</option>
+              <option value="Documento">Documento</option>
+              <option value="Cliente">Cliente</option>
             </select>
 
-            <label className="text-sm font-bold">
-              Mensagem
-            </label>
+            <label className="text-sm font-bold text-gray-700">Mensagem</label>
 
             <textarea
               value={mensagem}
-              onChange={(e) =>
-                setMensagem(
-                  e.target.value
-                )
-              }
-              className="mb-4 mt-2 min-h-[120px] w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+              onChange={(e) => setMensagem(e.target.value)}
+              className="mb-4 mt-2 min-h-[120px] w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
               placeholder="Digite a mensagem da notificação"
               required
             />
 
-            <label className="text-sm font-bold">
+            <label className="text-sm font-bold text-gray-700">
               E-mail destino opcional
             </label>
 
             <input
               type="email"
               value={emailDestino}
-              onChange={(e) =>
-                setEmailDestino(
-                  e.target.value
-                )
-              }
-              className="mb-5 mt-2 w-full rounded-md border border-gray-300 px-4 py-3 outline-none focus:border-[#172E49]"
+              onChange={(e) => setEmailDestino(e.target.value)}
+              className="mb-6 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
               placeholder="cliente@email.com"
             />
 
             <button
               type="submit"
-              className="w-full rounded-md bg-[#172E49] py-3 font-semibold text-white hover:bg-[#1F3F63]"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#172E49] py-3 font-semibold text-white transition hover:bg-[#1F3F63]"
             >
+              <Send size={18} />
               Salvar notificação
             </button>
           </form>

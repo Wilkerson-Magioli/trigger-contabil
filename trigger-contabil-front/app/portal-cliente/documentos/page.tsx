@@ -12,6 +12,18 @@ import {
   YAxis,
 } from "recharts";
 
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock3,
+  Eye,
+  FileText,
+  Search,
+  Trash2,
+} from "lucide-react";
+
+import { toast } from "sonner";
+
 import { PortalClienteSidebar } from "../../../components/PortalClienteSidebar";
 import { Header } from "../../../components/Header";
 import { apiFetch } from "../../../services/api";
@@ -30,7 +42,8 @@ type Documento = {
 
 function formatarData(data?: string) {
   if (!data) return "-";
-  return data.substring(0, 10).split("-").reverse().join("/");
+
+  return new Date(data).toLocaleDateString("pt-BR");
 }
 
 function normalizarStatus(status?: string) {
@@ -40,14 +53,31 @@ function normalizarStatus(status?: string) {
 function corStatus(status: string) {
   const s = normalizarStatus(status);
 
-  if (s === "ENVIADO") return "text-green-600";
-  if (s === "PENDENTE") return "text-yellow-600";
-  if (s === "ATRASADO") return "text-red-600";
-  if (s === "ANALISADO") return "text-purple-600";
-  if (s === "APROVADO") return "text-green-700";
-  if (s === "RECUSADO") return "text-red-700";
+  if (s === "ENVIADO") {
+    return "bg-green-100 text-green-700";
+  }
 
-  return "text-[#172E49]";
+  if (s === "PENDENTE") {
+    return "bg-yellow-100 text-yellow-700";
+  }
+
+  if (s === "ATRASADO") {
+    return "bg-red-100 text-red-700";
+  }
+
+  if (s === "ANALISADO") {
+    return "bg-purple-100 text-purple-700";
+  }
+
+  if (s === "APROVADO") {
+    return "bg-emerald-100 text-emerald-700";
+  }
+
+  if (s === "RECUSADO") {
+    return "bg-red-100 text-red-700";
+  }
+
+  return "bg-[#172E49]/10 text-[#172E49]";
 }
 
 function montarLinkArquivo(documento: Documento) {
@@ -62,6 +92,7 @@ function montarLinkArquivo(documento: Documento) {
   }
 
   const caminhoNormalizado = arquivoSalvo.replaceAll("\\", "/");
+
   const nomeArquivo =
     caminhoNormalizado.split("/").pop() || caminhoNormalizado;
 
@@ -70,8 +101,10 @@ function montarLinkArquivo(documento: Documento) {
 
 export default function PortalClienteDocumentosPage() {
   const [documentos, setDocumentos] = useState<Documento[]>([]);
-  const [mensagem, setMensagem] = useState("");
   const [carregando, setCarregando] = useState(true);
+
+  const [busca, setBusca] = useState("");
+  const [filtroStatus, setFiltroStatus] = useState("TODOS");
 
   async function carregarDocumentos() {
     try {
@@ -84,7 +117,7 @@ export default function PortalClienteDocumentosPage() {
       );
     } catch (error) {
       console.error(error);
-      setMensagem("Erro ao carregar documentos.");
+      toast.error("Erro ao carregar documentos.");
     } finally {
       setCarregando(false);
     }
@@ -101,18 +134,51 @@ export default function PortalClienteDocumentosPage() {
 
     if (!confirmar) return;
 
+    const toastId = toast.loading("Excluindo documento...");
+
     try {
       await apiFetch(`/portal-cliente/documentos/${id}`, {
         method: "DELETE",
       });
 
-      setMensagem("Documento excluído com sucesso.");
+      toast.success("Documento excluído com sucesso.", {
+        id: toastId,
+      });
+
       await carregarDocumentos();
     } catch (error) {
       console.error(error);
-      setMensagem("Erro ao excluir documento.");
+
+      toast.error("Erro ao excluir documento.", {
+        id: toastId,
+      });
     }
   }
+
+  function abrirDocumento(doc: Documento) {
+    const link = montarLinkArquivo(doc);
+
+    if (!link || link === "#") {
+      toast.warning("Arquivo não encontrado.");
+      return;
+    }
+
+    window.open(link, "_blank");
+  }
+
+  const documentosFiltrados = documentos.filter((doc) => {
+    const termo = busca.toLowerCase();
+
+    const correspondeBusca =
+      doc.nome.toLowerCase().includes(termo) ||
+      doc.status.toLowerCase().includes(termo);
+
+    const correspondeStatus =
+      filtroStatus === "TODOS" ||
+      normalizarStatus(doc.status) === filtroStatus;
+
+    return correspondeBusca && correspondeStatus;
+  });
 
   const totalEnviados = documentos.filter(
     (doc) => normalizarStatus(doc.status) === "ENVIADO"
@@ -148,103 +214,220 @@ export default function PortalClienteDocumentosPage() {
     <>
       <PortalClienteSidebar />
 
-      <main className="ml-[260px] min-h-screen bg-[#F5F7FA] p-12">
+      <main className="ml-[260px] min-h-screen bg-[#F5F7FA] p-8 xl:p-12">
         <Header
           title="Documentos"
-          subtitle="Acompanhe seus documentos vinculados ao escritório"
+          subtitle="Acompanhe os documentos vinculados ao escritório"
         />
 
-        {mensagem && (
-          <div className="mb-5 rounded-md bg-white p-3 text-sm font-semibold text-[#172E49] shadow-sm">
-            {mensagem}
+        <section className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <div className="rounded-2xl border border-green-100 bg-green-50 p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-green-700">
+                  Enviados
+                </p>
+
+                <h3 className="mt-2 text-3xl font-bold text-green-700">
+                  {totalEnviados}
+                </h3>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-green-700 shadow-sm">
+                <CheckCircle2 size={24} />
+              </div>
+            </div>
           </div>
-        )}
 
-        <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-lg font-bold text-[#172E49]">
-            Meus documentos
-          </h2>
+          <div className="rounded-2xl border border-yellow-100 bg-yellow-50 p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-yellow-700">
+                  Pendentes
+                </p>
 
-          <table className="w-full text-center text-sm">
-            <thead>
-              <tr className="text-gray-600">
-                <th className="py-4">Documento</th>
-                <th>Status</th>
-                <th>Data</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
+                <h3 className="mt-2 text-3xl font-bold text-yellow-700">
+                  {totalPendentes}
+                </h3>
+              </div>
 
-            <tbody>
-              {carregando ? (
-                <tr>
-                  <td colSpan={4} className="py-8 text-gray-500">
-                    Carregando documentos...
-                  </td>
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-yellow-700 shadow-sm">
+                <Clock3 size={24} />
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-red-100 bg-red-50 p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-red-700">
+                  Atrasados
+                </p>
+
+                <h3 className="mt-2 text-3xl font-bold text-red-700">
+                  {totalAtrasados}
+                </h3>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-red-700 shadow-sm">
+                <AlertTriangle size={24} />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+          <div className="mb-6 flex flex-col gap-4 border-b border-gray-100 pb-5 xl:flex-row xl:items-center xl:justify-between">
+            <div>
+              <h2 className="text-xl font-bold text-[#172E49]">
+                Meus documentos
+              </h2>
+
+              <p className="mt-1 text-sm text-gray-500">
+                Visualize os documentos enviados e acompanhe seus status.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-3 md:flex-row">
+              <div className="relative">
+                <Search
+                  size={18}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                />
+
+                <input
+                  value={busca}
+                  onChange={(e) => setBusca(e.target.value)}
+                  placeholder="Buscar documento..."
+                  className="h-11 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] pl-10 pr-4 text-sm outline-none transition focus:border-[#172E49] md:w-72"
+                />
+              </div>
+
+              <select
+                value={filtroStatus}
+                onChange={(e) => setFiltroStatus(e.target.value)}
+                className="h-11 rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 text-sm font-semibold outline-none transition focus:border-[#172E49]"
+              >
+                <option value="TODOS">Todos status</option>
+                <option value="ENVIADO">Enviado</option>
+                <option value="PENDENTE">Pendente</option>
+                <option value="ATRASADO">Atrasado</option>
+                <option value="ANALISADO">Analisado</option>
+                <option value="APROVADO">Aprovado</option>
+                <option value="RECUSADO">Recusado</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-gray-100">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-[#F5F7FA]">
+                <tr className="text-gray-600">
+                  <th className="px-5 py-4">Documento</th>
+                  <th className="px-5 py-4">Status</th>
+                  <th className="px-5 py-4">Data</th>
+                  <th className="px-5 py-4 text-center">Ações</th>
                 </tr>
-              ) : documentos.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="py-8 text-gray-500">
-                    Nenhum documento encontrado.
-                  </td>
-                </tr>
-              ) : (
-                documentos.map((doc) => {
-                  const possuiArquivo = Boolean(doc.arquivo || doc.caminho);
+              </thead>
 
-                  return (
-                    <tr key={doc.id} className="bg-gray-50 font-semibold">
-                      <td className="border-b-8 border-white py-4">
-                        {doc.nome}
+              <tbody>
+                {carregando ? (
+                  [...Array(5)].map((_, index) => (
+                    <tr key={index} className="border-t border-gray-100">
+                      <td className="px-5 py-5">
+                        <div className="h-5 w-44 animate-pulse rounded bg-gray-200" />
                       </td>
 
-                      <td
-                        className={`border-b-8 border-white ${corStatus(
-                          doc.status
-                        )}`}
-                      >
-                        {doc.status}
+                      <td className="px-5 py-5">
+                        <div className="h-5 w-24 animate-pulse rounded bg-gray-200" />
                       </td>
 
-                      <td className="border-b-8 border-white">
+                      <td className="px-5 py-5">
+                        <div className="h-5 w-20 animate-pulse rounded bg-gray-200" />
+                      </td>
+
+                      <td className="px-5 py-5">
+                        <div className="mx-auto h-5 w-32 animate-pulse rounded bg-gray-200" />
+                      </td>
+                    </tr>
+                  ))
+                ) : documentosFiltrados.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="px-5 py-10 text-center text-gray-500"
+                    >
+                      Nenhum documento encontrado.
+                    </td>
+                  </tr>
+                ) : (
+                  documentosFiltrados.map((doc) => (
+                    <tr
+                      key={doc.id}
+                      className="border-t border-gray-100 transition hover:bg-[#F9FAFB]"
+                    >
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#172E49]/10 text-[#172E49]">
+                            <FileText size={20} />
+                          </div>
+
+                          <div>
+                            <p className="font-semibold text-gray-800">
+                              {doc.nome}
+                            </p>
+
+                            <p className="text-xs text-gray-500">
+                              Documento do escritório
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-bold ${corStatus(
+                            doc.status
+                          )}`}
+                        >
+                          {doc.status}
+                        </span>
+                      </td>
+
+                      <td className="px-5 py-4 text-gray-600">
                         {formatarData(doc.criadoEm)}
                       </td>
 
-                      <td className="border-b-8 border-white">
-                        <div className="flex items-center justify-center gap-4">
-                          {possuiArquivo ? (
-                            <a
-                              href={montarLinkArquivo(doc)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="font-semibold text-green-700 hover:underline"
-                            >
-                              Abrir
-                            </a>
-                          ) : (
-                            <span className="font-semibold text-gray-400">
-                              Sem arquivo
-                            </span>
-                          )}
+                      <td className="px-5 py-4">
+                        <div className="flex justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => abrirDocumento(doc)}
+                            className="flex items-center gap-1 rounded-lg bg-[#172E49]/10 px-3 py-2 text-xs font-bold text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
+                          >
+                            <Eye size={14} />
+                            Abrir
+                          </button>
 
                           <button
                             type="button"
                             onClick={() => excluirDocumento(doc.id)}
-                            className="font-semibold text-red-600 hover:underline"
+                            className="flex items-center gap-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-600 hover:text-white"
                           >
+                            <Trash2 size={14} />
                             Excluir
                           </button>
                         </div>
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </section>
 
-        <section className="mt-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+        <section className="mt-8 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
           <h2 className="mb-2 text-lg font-bold text-[#172E49]">
             Resumo dos documentos
           </h2>
@@ -253,7 +436,7 @@ export default function PortalClienteDocumentosPage() {
             Visão geral dos documentos enviados, pendentes e atrasados.
           </p>
 
-          <div className="h-[300px]">
+          <div className="h-[320px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={dadosGrafico}>
                 <CartesianGrid strokeDasharray="3 3" />

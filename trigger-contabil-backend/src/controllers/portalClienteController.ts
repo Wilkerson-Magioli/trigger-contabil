@@ -12,7 +12,10 @@ async function buscarClienteLogado(usuarioId: number) {
   });
 }
 
-export async function dashboardCliente(req: AuthRequest, res: Response) {
+export async function dashboardCliente(
+  req: AuthRequest,
+  res: Response
+) {
   try {
     const cliente = await buscarClienteLogado(req.usuario!.id);
 
@@ -46,7 +49,14 @@ export async function dashboardCliente(req: AuthRequest, res: Response) {
 
     const notificacoes = await prisma.notificacao.findMany({
       where: {
-        usuarioId: req.usuario!.id
+        OR: [
+          {
+            usuarioId: req.usuario!.id
+          },
+          {
+            emailDestino: cliente.email
+          }
+        ]
       },
       take: 5,
       orderBy: {
@@ -69,7 +79,10 @@ export async function dashboardCliente(req: AuthRequest, res: Response) {
   }
 }
 
-export async function listarDocumentosCliente(req: AuthRequest, res: Response) {
+export async function listarDocumentosCliente(
+  req: AuthRequest,
+  res: Response
+) {
   try {
     const cliente = await buscarClienteLogado(req.usuario!.id);
 
@@ -228,7 +241,14 @@ export async function listarNotificacoesCliente(
 
     const notificacoes = await prisma.notificacao.findMany({
       where: {
-        usuarioId: req.usuario!.id
+        OR: [
+          {
+            usuarioId: req.usuario!.id
+          },
+          {
+            emailDestino: cliente.email
+          }
+        ]
       },
       orderBy: {
         criadoEm: 'desc'

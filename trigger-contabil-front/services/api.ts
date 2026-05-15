@@ -4,9 +4,17 @@ if (!API_URL) {
   throw new Error("NEXT_PUBLIC_API_URL não foi definida no .env.local");
 }
 
+export type TipoAcesso = "FUNCIONARIO" | "CLIENTE";
+
+export type UsuarioLogado = {
+  id: number;
+  nome: string;
+  email: string;
+  tipoAcesso: TipoAcesso;
+};
+
 export async function apiFetch(endpoint: string, options: RequestInit = {}) {
-  const token =
-    typeof window !== "undefined" ? localStorage.getItem("token") : null;
+  const token = buscarToken();
 
   const isFormData = options.body instanceof FormData;
 
@@ -21,6 +29,11 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
 
   const data = await response.json().catch(() => null);
 
+  if (response.status === 401 || response.status === 403) {
+    logout();
+    throw new Error("Sessão expirada. Faça login novamente.");
+  }
+
   if (!response.ok) {
     throw new Error(data?.erro || data?.message || "Erro na requisição");
   }
@@ -29,6 +42,7 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
 }
 
 export function salvarToken(token: string) {
+  if (typeof window === "undefined") return;
   localStorage.setItem("token", token);
 }
 
@@ -38,5 +52,51 @@ export function buscarToken() {
 }
 
 export function removerToken() {
+  if (typeof window === "undefined") return;
   localStorage.removeItem("token");
+}
+
+export function salvarUsuario(usuario: UsuarioLogado) {
+  if (typeof window === "undefined") return;
+  localStorage.setItem("usuario", JSON.stringify(usuario));
+}
+
+export function buscarUsuario(): UsuarioLogado | null {
+  if (typeof window === "undefined") return null;
+
+  const usuario = localStorage.getItem("usuario");
+
+  if (!usuario) return null;
+
+  try {
+    return JSON.parse(usuario) as UsuarioLogado;
+  } catch {
+    return null;
+  }
+}
+
+export function removerUsuario() {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem("usuario");
+}
+
+export function logout() {
+  if (typeof window === "undefined") return;
+
+  localStorage.removeItem("token");
+  localStorage.removeItem("usuario");
+
+  window.location.href = "/login";
+}
+
+export function estaLogado() {
+  return Boolean(buscarToken() && buscarUsuario());
+}
+
+export function usuarioEhCliente() {
+  return buscarUsuario()?.tipoAcesso === "CLIENTE";
+}
+
+export function usuarioEhFuncionario() {
+  return buscarUsuario()?.tipoAcesso === "FUNCIONARIO";
 }

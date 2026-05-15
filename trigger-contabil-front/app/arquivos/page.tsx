@@ -19,6 +19,8 @@ import { toast } from "sonner";
 import { Sidebar } from "../../components/Sidebar";
 import { Header } from "../../components/Header";
 import { apiFetch } from "../../services/api";
+import { useAuth } from "../../hooks/useAuth";
+import { AuthLoading } from "@/components/AuthLoading";
 
 type Historico = {
   id: string;
@@ -80,6 +82,10 @@ function nomeCliente(cliente: Cliente) {
 }
 
 export default function ArquivosPage() {
+  const { carregandoAuth } = useAuth({
+    perfilPermitido: "FUNCIONARIO",
+  });
+
   const inputImportacaoRef = useRef<HTMLInputElement | null>(null);
   const inputExportacaoRef = useRef<HTMLInputElement | null>(null);
 
@@ -91,8 +97,10 @@ export default function ArquivosPage() {
   const [busca, setBusca] = useState("");
 
   useEffect(() => {
+    if (carregandoAuth) return;
+
     carregarClientes();
-  }, []);
+  }, [carregandoAuth]);
 
   async function carregarClientes() {
     try {
@@ -245,6 +253,10 @@ export default function ArquivosPage() {
     }
   }
 
+ if (carregandoAuth) {
+  return <AuthLoading />;
+}
+
   const historicoFiltrado = historico.filter((item) => {
     const termo = busca.toLowerCase();
 
@@ -257,12 +269,15 @@ export default function ArquivosPage() {
   });
 
   const totalArquivos = historico.length;
+
   const totalImportacoes = historico.filter((item) =>
     item.tipo.toLowerCase().includes("importação")
   ).length;
+
   const totalExportacoes = historico.filter((item) =>
     item.tipo.toLowerCase().includes("exportação")
   ).length;
+
   const totalConcluidos = historico.filter(
     (item) => item.status === "Concluído"
   ).length;

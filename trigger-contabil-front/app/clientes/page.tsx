@@ -18,6 +18,7 @@ import { Sidebar } from "../../components/Sidebar";
 import { Header } from "../../components/Header";
 import { ClientesBarChart } from "../../components/charts/ClientesBarChart";
 import { apiFetch } from "../../services/api";
+import { useAuth } from "../../hooks/useAuth";
 
 export type Cliente = {
   id: string;
@@ -42,6 +43,10 @@ function corStatus(status: Cliente["status"]) {
 }
 
 export default function ClientesPage() {
+  const { carregandoAuth } = useAuth({
+    perfilPermitido: "FUNCIONARIO",
+  });
+
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [clienteEditando, setClienteEditando] = useState<Cliente | null>(null);
@@ -97,8 +102,10 @@ export default function ClientesPage() {
   }
 
   useEffect(() => {
+    if (carregandoAuth) return;
+
     carregarClientes();
-  }, []);
+  }, [carregandoAuth]);
 
   async function consultarCnpj() {
     const cnpjLimpo = limparCnpj(cnpj);
@@ -233,6 +240,10 @@ export default function ClientesPage() {
     }
   }
 
+  if (carregandoAuth) {
+    return null;
+  }
+
   const clientesFiltrados = clientes.filter((cliente) => {
     const termo = busca.toLowerCase();
 
@@ -245,9 +256,11 @@ export default function ClientesPage() {
   });
 
   const totalClientes = clientes.length;
+
   const clientesAtivos = clientes.filter(
     (cliente) => cliente.status === "Ativo"
   ).length;
+
   const clientesInativos = clientes.filter(
     (cliente) => cliente.status === "Inativo"
   ).length;

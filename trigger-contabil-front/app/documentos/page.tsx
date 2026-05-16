@@ -112,13 +112,80 @@ export default function DocumentosPage() {
     ).length;
   }
 
+  const totalDocumentos = documentos.length;
+  const pendentes = contarPorStatus("PENDENTE");
+  const enviados = contarPorStatus("ENVIADO");
+  const atrasados = contarPorStatus("ATRASADO");
+  const analisados = contarPorStatus("ANALISADO");
+  const aprovados = contarPorStatus("APROVADO");
+  const recusados = contarPorStatus("RECUSADO");
+
+  const cardsStatus = [
+    {
+      titulo: "Total",
+      valor: totalDocumentos,
+      corTexto: "text-[#172E49]",
+      corFundo: "bg-white",
+      corBorda: "border-gray-100",
+      icone: <FileText size={22} />,
+    },
+    {
+      titulo: "Pendentes",
+      valor: pendentes,
+      corTexto: "text-yellow-700",
+      corFundo: "bg-yellow-50",
+      corBorda: "border-yellow-100",
+      icone: <CalendarDays size={22} />,
+    },
+    {
+      titulo: "Enviados",
+      valor: enviados,
+      corTexto: "text-blue-700",
+      corFundo: "bg-blue-50",
+      corBorda: "border-blue-100",
+      icone: <Send size={22} />,
+    },
+    {
+      titulo: "Atrasados",
+      valor: atrasados,
+      corTexto: "text-red-700",
+      corFundo: "bg-red-50",
+      corBorda: "border-red-100",
+      icone: <FolderOpen size={22} />,
+    },
+    {
+      titulo: "Analisados",
+      valor: analisados,
+      corTexto: "text-purple-700",
+      corFundo: "bg-purple-50",
+      corBorda: "border-purple-100",
+      icone: <Eye size={22} />,
+    },
+    {
+      titulo: "Aprovados",
+      valor: aprovados,
+      corTexto: "text-green-700",
+      corFundo: "bg-green-50",
+      corBorda: "border-green-100",
+      icone: <CheckCircle2 size={22} />,
+    },
+    {
+      titulo: "Recusados",
+      valor: recusados,
+      corTexto: "text-rose-700",
+      corFundo: "bg-rose-50",
+      corBorda: "border-rose-100",
+      icone: <X size={22} />,
+    },
+  ];
+
   const dadosStatus = [
-    { nome: "Pendente", valor: contarPorStatus("PENDENTE"), cor: "#EAB308" },
-    { nome: "Enviado", valor: contarPorStatus("ENVIADO"), cor: "#172E49" },
-    { nome: "Atrasado", valor: contarPorStatus("ATRASADO"), cor: "#DC2626" },
-    { nome: "Analisado", valor: contarPorStatus("ANALISADO"), cor: "#7C3AED" },
-    { nome: "Aprovado", valor: contarPorStatus("APROVADO"), cor: "#16A34A" },
-    { nome: "Recusado", valor: contarPorStatus("RECUSADO"), cor: "#991B1B" },
+    { nome: "Pendente", valor: pendentes, cor: "#EAB308" },
+    { nome: "Enviado", valor: enviados, cor: "#2563EB" },
+    { nome: "Atrasado", valor: atrasados, cor: "#DC2626" },
+    { nome: "Analisado", valor: analisados, cor: "#7C3AED" },
+    { nome: "Aprovado", valor: aprovados, cor: "#16A34A" },
+    { nome: "Recusado", valor: recusados, cor: "#BE123C" },
   ].filter((item) => item.valor > 0);
 
   const dadosTipo = [
@@ -286,7 +353,7 @@ export default function DocumentosPage() {
     if (s === "ATRASADO") return "bg-red-100 text-red-700";
     if (s === "ANALISADO") return "bg-purple-100 text-purple-700";
     if (s === "APROVADO") return "bg-green-100 text-green-700";
-    if (s === "RECUSADO") return "bg-red-100 text-red-800";
+    if (s === "RECUSADO") return "bg-rose-100 text-rose-700";
 
     return "bg-[#172E49]/10 text-[#172E49]";
   }
@@ -333,11 +400,6 @@ export default function DocumentosPage() {
     );
   });
 
-  const totalDocumentos = documentos.length;
-  const pendentes = contarPorStatus("PENDENTE");
-  const atrasados = contarPorStatus("ATRASADO");
-  const aprovados = contarPorStatus("APROVADO");
-
   return (
     <>
       <Sidebar />
@@ -348,74 +410,31 @@ export default function DocumentosPage() {
           subtitle="Gestão de documentos dos clientes"
         />
 
-        <section className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-semibold text-gray-500">
-                  Total de documentos
-                </p>
-                <h3 className="mt-2 text-3xl font-bold text-[#172E49]">
-                  {totalDocumentos}
-                </h3>
-              </div>
+        <section className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-7">
+          {cardsStatus.map((card) => (
+            <div
+              key={card.titulo}
+              className={`rounded-2xl border ${card.corBorda} ${card.corFundo} p-5 shadow-sm`}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className={`text-sm font-semibold ${card.corTexto}`}>
+                    {card.titulo}
+                  </p>
 
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#172E49]/10 text-[#172E49]">
-                <FileText size={24} />
+                  <h3 className={`mt-2 text-3xl font-bold ${card.corTexto}`}>
+                    {card.valor}
+                  </h3>
+                </div>
+
+                <div
+                  className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-white ${card.corTexto} shadow-sm`}
+                >
+                  {card.icone}
+                </div>
               </div>
             </div>
-          </div>
-
-          <div className="rounded-2xl border border-yellow-100 bg-yellow-50 p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-semibold text-yellow-700">
-                  Pendentes
-                </p>
-                <h3 className="mt-2 text-3xl font-bold text-yellow-700">
-                  {pendentes}
-                </h3>
-              </div>
-
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-yellow-700 shadow-sm">
-                <CalendarDays size={24} />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-red-100 bg-red-50 p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-semibold text-red-700">
-                  Atrasados
-                </p>
-                <h3 className="mt-2 text-3xl font-bold text-red-700">
-                  {atrasados}
-                </h3>
-              </div>
-
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-red-700 shadow-sm">
-                <FolderOpen size={24} />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-green-100 bg-green-50 p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-semibold text-green-700">
-                  Aprovados
-                </p>
-                <h3 className="mt-2 text-3xl font-bold text-green-700">
-                  {aprovados}
-                </h3>
-              </div>
-
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-green-700 shadow-sm">
-                <CheckCircle2 size={24} />
-              </div>
-            </div>
-          </div>
+          ))}
         </section>
 
         {!mostrarFormulario ? (

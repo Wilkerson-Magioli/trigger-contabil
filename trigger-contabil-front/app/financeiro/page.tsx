@@ -14,7 +14,6 @@ import {
 
 import {
   Banknote,
-  CalendarDays,
   CheckCircle2,
   Edit3,
   Plus,
@@ -56,6 +55,7 @@ type Resumo = {
   recebido: number;
   aReceber: number;
   atrasado: number;
+  cancelado: number;
   total: number;
 };
 
@@ -63,6 +63,7 @@ const resumoInicial: Resumo = {
   recebido: 0,
   aReceber: 0,
   atrasado: 0,
+  cancelado: 0,
   total: 0,
 };
 
@@ -99,6 +100,7 @@ function corStatus(status: string) {
   if (status === "RECEBIDO") return "bg-green-100 text-green-700";
   if (status === "A_RECEBER") return "bg-yellow-100 text-yellow-700";
   if (status === "ATRASADO") return "bg-red-100 text-red-700";
+  if (status === "CANCELADO") return "bg-gray-100 text-gray-700";
   return "bg-gray-100 text-gray-600";
 }
 
@@ -136,6 +138,7 @@ export default function FinanceiroPage() {
         recebido: Number(resumoApi?.recebido || 0),
         aReceber: Number(resumoApi?.aReceber || 0),
         atrasado: Number(resumoApi?.atrasado || 0),
+        cancelado: Number(resumoApi?.cancelado || 0),
         total: Number(resumoApi?.total || 0),
       });
 
@@ -286,6 +289,14 @@ export default function FinanceiroPage() {
       icone: <TrendingDown size={24} />,
     },
     {
+      titulo: "Cancelado",
+      valor: formatarMoeda(resumo.cancelado),
+      cor: "text-gray-700",
+      fundo: "bg-gray-50",
+      borda: "border-gray-200",
+      icone: <X size={24} />,
+    },
+    {
       titulo: "Total",
       valor: formatarMoeda(resumo.total),
       cor: "text-[#172E49]",
@@ -299,6 +310,7 @@ export default function FinanceiroPage() {
     { nome: "Recebido", valor: resumo.recebido, cor: "#22C55E" },
     { nome: "A receber", valor: resumo.aReceber, cor: "#EAB308" },
     { nome: "Atrasado", valor: resumo.atrasado, cor: "#EF4444" },
+    { nome: "Cancelado", valor: resumo.cancelado, cor: "#6B7280" },
     { nome: "Total", valor: resumo.total, cor: "#172E49" },
   ];
 
@@ -325,7 +337,7 @@ export default function FinanceiroPage() {
 
         {!mostrarFormulario ? (
           <>
-            <section className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
+            <section className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-5">
               {cards.map((card) => (
                 <div
                   key={card.titulo}
@@ -498,8 +510,8 @@ export default function FinanceiroPage() {
                 </h2>
 
                 <p className="mt-1 text-sm text-gray-500">
-                  Comparativo entre valores recebidos, a receber, atrasados e o
-                  total.
+                  Comparativo entre valores recebidos, a receber, atrasados,
+                  cancelados e o total.
                 </p>
               </div>
 

@@ -1,17 +1,22 @@
 @import "tailwindcss";
 
 :root {
-  --navy: #172E49;
-  --bg: #F5F7FA;
+  --background: #f5f7fa;
+  --foreground: #111827;
 }
 
 * {
   box-sizing: border-box;
 }
 
+html,
 body {
   margin: 0;
-  padding: 0;
-  background: var(--bg);
+  min-height: 100%;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+body {
   font-family: Arial, Helvetica, sans-serif;
 }

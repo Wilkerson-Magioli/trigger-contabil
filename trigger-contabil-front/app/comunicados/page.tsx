@@ -32,7 +32,11 @@ import { Sidebar } from "../../components/Sidebar";
 import { Header } from "../../components/Header";
 import { apiFetch } from "../../services/api";
 
-type PublicoComunicado = "TODOS_CLIENTES" | "PESSOA_FISICA" | "PESSOA_JURIDICA";
+type PublicoComunicado =
+  | "TODOS_CLIENTES"
+  | "PESSOA_FISICA"
+  | "EMPRESAS";
+
 type StatusComunicado = "RASCUNHO" | "ENVIADO";
 
 type Comunicado = {
@@ -43,13 +47,14 @@ type Comunicado = {
   publico: PublicoComunicado | string;
   status: StatusComunicado | string;
   criadoEm?: string;
+  enviadoEm?: string | null;
   dataEnvio?: string | null;
 };
 
 function formatarPublico(publico: string) {
   if (publico === "TODOS_CLIENTES") return "Todos clientes";
   if (publico === "PESSOA_FISICA") return "Pessoa Física";
-  if (publico === "PESSOA_JURIDICA") return "Empresas";
+  if (publico === "EMPRESAS") return "Empresas";
   return publico;
 }
 
@@ -201,21 +206,11 @@ export default function ComunicadosPage() {
     const toastId = toast.loading("Enviando comunicado...");
 
     try {
-      try {
-        await apiFetch(`/comunicados/${comunicado.id}/enviar`, {
-          method: "PATCH",
-        });
-      } catch {
-        await apiFetch(`/comunicados/${comunicado.id}`, {
-          method: "PUT",
-          body: JSON.stringify({
-            ...comunicado,
-            status: "ENVIADO",
-          }),
-        });
-      }
+      await apiFetch(`/comunicados/${comunicado.id}/enviar`, {
+        method: "POST",
+      });
 
-      toast.success("Comunicado enviado com sucesso.", {
+      toast.success("Comunicado enviado e notificação registrada.", {
         id: toastId,
       });
 
@@ -267,10 +262,15 @@ export default function ComunicadosPage() {
   });
 
   const total = comunicados.length;
-  const enviados = comunicados.filter((item) => item.status === "ENVIADO").length;
+
+  const enviados = comunicados.filter(
+    (item) => item.status === "ENVIADO"
+  ).length;
+
   const rascunhos = comunicados.filter(
     (item) => item.status === "RASCUNHO"
   ).length;
+
   const todosClientes = comunicados.filter(
     (item) => item.publico === "TODOS_CLIENTES"
   ).length;
@@ -408,7 +408,7 @@ export default function ComunicadosPage() {
                   <option value="TODOS">Todos os públicos</option>
                   <option value="TODOS_CLIENTES">Todos clientes</option>
                   <option value="PESSOA_FISICA">Pessoa Física</option>
-                  <option value="PESSOA_JURIDICA">Empresas</option>
+                  <option value="EMPRESAS">Empresas</option>
                 </select>
 
                 <select
@@ -475,7 +475,9 @@ export default function ComunicadosPage() {
                           </td>
 
                           <td className="px-5 py-4 text-gray-600">
-                            {formatarData(item.dataEnvio || item.criadoEm)}
+                            {formatarData(
+                              item.enviadoEm || item.dataEnvio || item.criadoEm
+                            )}
                           </td>
 
                           <td className="px-5 py-4 text-center">
@@ -603,7 +605,7 @@ export default function ComunicadosPage() {
             >
               <option value="TODOS_CLIENTES">Todos clientes</option>
               <option value="PESSOA_FISICA">Pessoa Física</option>
-              <option value="PESSOA_JURIDICA">Empresas</option>
+              <option value="EMPRESAS">Empresas</option>
             </select>
 
             <label className="text-sm font-bold text-gray-700">Status</label>

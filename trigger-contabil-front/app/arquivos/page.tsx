@@ -22,6 +22,8 @@ import { apiFetch } from "../../services/api";
 import { useAuth } from "../../hooks/useAuth";
 import { AuthLoading } from "@/components/AuthLoading";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
+
 type Historico = {
   id: string;
   arquivo: string;
@@ -39,32 +41,16 @@ type Cliente = {
   nomeFantasia?: string;
 };
 
-const historicoInicial: Historico[] = [
-  {
-    id: "1",
-    arquivo: "clientes.csv",
-    cliente: "-",
-    tipo: "Importação",
-    data: "19/04/26",
-    status: "Concluído",
-  },
-  {
-    id: "2",
-    arquivo: "documentos.xlsx",
-    cliente: "-",
-    tipo: "Importação",
-    data: "18/04/26",
-    status: "Processando",
-  },
-  {
-    id: "3",
-    arquivo: "financeiro.csv",
-    cliente: "-",
-    tipo: "Importação",
-    data: "17/04/26",
-    status: "Erro",
-  },
-];
+type ImportacaoApi = {
+  id: number;
+  nomeArquivo?: string | null;
+  caminho?: string | null;
+  tipo?: string | null;
+  status?: string | null;
+  origem?: string | null;
+  criadoEm?: string | null;
+  cliente?: Cliente | null;
+};
 
 function corStatus(status: Historico["status"]) {
   if (status === "Concluído") return "bg-green-100 text-green-700";
@@ -81,6 +67,64 @@ function nomeCliente(cliente: Cliente) {
   );
 }
 
+function nomeClienteHistorico(cliente?: Cliente | null) {
+  return (
+    cliente?.nome ||
+    cliente?.razaoSocial ||
+    cliente?.nomeFantasia ||
+    "-"
+  );
+}
+
+function extrairNomeArquivo(caminho?: string | null) {
+  if (!caminho) return "";
+  return caminho.replaceAll("\\", "/").split("/").pop() || "";
+}
+
+function montarUrlArquivo(caminho?: string | null, nomeArquivo?: string | null) {
+  const arquivoFinal = extrairNomeArquivo(caminho) || nomeArquivo || "";
+
+  if (!arquivoFinal) return undefined;
+
+  return `${API_URL}/uploads/${arquivoFinal}`;
+}
+
+function formatarStatus(status?: string | null): Historico["status"] {
+  const s = String(status || "").toUpperCase();
+
+  if (s === "CONCLUIDO" || s === "CONCLUÍDO") return "Concluído";
+  if (s === "PROCESSANDO") return "Processando";
+
+  return "Erro";
+}
+
+function formatarTipo(item: ImportacaoApi) {
+  const origem = String(item.origem || "").toUpperCase();
+
+  if (origem === "EXPORTACAO") {
+    return "Exportação";
+  }
+
+  return "Importação";
+}
+
+function formatarData(data?: string | null) {
+  if (!data) return "-";
+  return new Date(data).toLocaleDateString("pt-BR");
+}
+
+function formatarHistorico(item: ImportacaoApi): Historico {
+  return {
+    id: String(item.id),
+    arquivo: item.nomeArquivo || extrairNomeArquivo(item.caminho) || "Arquivo",
+    cliente: nomeClienteHistorico(item.cliente),
+    tipo: formatarTipo(item),
+    data: formatarData(item.criadoEm),
+    status: formatarStatus(item.status),
+    url: montarUrlArquivo(item.caminho, item.nomeArquivo),
+  };
+}
+
 export default function ArquivosPage() {
   const { carregandoAuth } = useAuth({
     perfilPermitido: "FUNCIONARIO",
@@ -93,14 +137,18 @@ export default function ArquivosPage() {
   const [arquivoExportacao, setArquivoExportacao] = useState<File | null>(null);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [clienteSelecionado, setClienteSelecionado] = useState("");
-  const [historico, setHistorico] = useState<Historico[]>(historicoInicial);
+  const [historico, setHistorico] = useState<Historico[]>([]);
   const [busca, setBusca] = useState("");
 
   useEffect(() => {
     if (carregandoAuth) return;
 
-    carregarClientes();
+    carregarDados();
   }, [carregandoAuth]);
+
+  async function carregarDados() {
+    await Promise.all([carregarClientes(), carregarHistorico()]);
+  }
 
   async function carregarClientes() {
     try {
@@ -115,14 +163,20 @@ export default function ArquivosPage() {
     }
   }
 
-  function identificarTipo(nomeArquivo: string) {
-    const nome = nomeArquivo.toLowerCase();
+  async function carregarHistorico() {
+    try {
+      const resposta = await apiFetch("/arquivos");
 
-    if (nome.includes("cliente")) return "Importação - Clientes";
-    if (nome.includes("documento")) return "Importação - Documentos";
-    if (nome.includes("financeiro")) return "Importação - Financeiro";
+      const lista = Array.isArray(resposta)
+        ? resposta.map(formatarHistorico)
+        : [];
 
-    return "Importação";
+      setHistorico(lista);
+    } catch (error) {
+      console.error("Erro ao carregar histórico:", error);
+      setHistorico([]);
+      toast.error("Erro ao carregar histórico de arquivos.");
+    }
   }
 
   function abrirArquivo(item: Historico) {
@@ -134,13 +188,22 @@ export default function ArquivosPage() {
     window.open(item.url, "_blank");
   }
 
-  function excluirHistorico(id: string) {
+  async function excluirHistorico(id: string) {
     const confirmar = window.confirm("Deseja realmente excluir este registro?");
 
     if (!confirmar) return;
 
-    setHistorico((atual) => atual.filter((item) => item.id !== id));
-    toast.success("Registro excluído com sucesso.");
+    try {
+      await apiFetch(`/arquivos/${id}`, {
+        method: "DELETE",
+      });
+
+      toast.success("Registro excluído com sucesso.");
+      await carregarHistorico();
+    } catch (error) {
+      console.error(error);
+      toast.error("Erro ao excluir registro.");
+    }
   }
 
   async function importarArquivo() {
@@ -153,25 +216,18 @@ export default function ArquivosPage() {
 
     try {
       const formData = new FormData();
+
       formData.append("arquivo", arquivoImportacao);
+      formData.append("tipo", "OUTROS");
+      formData.append("origem", "IMPORTACAO");
 
       await apiFetch("/arquivos", {
         method: "POST",
         body: formData,
-      }).catch(() => null);
+      });
 
-      const novoItem: Historico = {
-        id: String(Date.now()),
-        arquivo: arquivoImportacao.name,
-        cliente: "-",
-        tipo: identificarTipo(arquivoImportacao.name),
-        data: new Date().toLocaleDateString("pt-BR"),
-        status: "Concluído",
-        url: URL.createObjectURL(arquivoImportacao),
-      };
-
-      setHistorico((atual) => [novoItem, ...atual]);
       setArquivoImportacao(null);
+      await carregarHistorico();
 
       toast.success("Arquivo importado com sucesso.", {
         id: toastId,
@@ -187,7 +243,7 @@ export default function ArquivosPage() {
 
   async function enviarParaCliente() {
     if (!clienteSelecionado) {
-      toast.warning("Selecione um cliente ou a opção todos os clientes.");
+      toast.warning("Selecione um cliente.");
       return;
     }
 
@@ -200,62 +256,39 @@ export default function ArquivosPage() {
 
     try {
       const formData = new FormData();
-      formData.append("arquivo", arquivoExportacao);
 
-      if (clienteSelecionado === "TODOS") {
-        formData.append("todosClientes", "true");
-      } else {
-        formData.append("clienteId", clienteSelecionado);
-      }
+      formData.append("arquivo", arquivoExportacao);
+      formData.append("clienteId", clienteSelecionado);
 
       await apiFetch("/arquivos/enviar-cliente", {
         method: "POST",
         body: formData,
-      }).catch(() => null);
+      });
 
-      const cliente = clientes.find(
-        (item) => String(item.id) === clienteSelecionado
-      );
-
-      const nomeDestino =
-        clienteSelecionado === "TODOS"
-          ? "Todos os clientes"
-          : cliente
-          ? nomeCliente(cliente)
-          : "-";
-
-      const novoItem: Historico = {
-        id: String(Date.now()),
-        arquivo: arquivoExportacao.name,
-        cliente: nomeDestino,
-        tipo: "Exportação",
-        data: new Date().toLocaleDateString("pt-BR"),
-        status: "Concluído",
-        url: URL.createObjectURL(arquivoExportacao),
-      };
-
-      setHistorico((atual) => [novoItem, ...atual]);
       setArquivoExportacao(null);
       setClienteSelecionado("");
+      await carregarHistorico();
 
-      toast.success(
-        clienteSelecionado === "TODOS"
-          ? "Arquivo enviado para todos os clientes com sucesso."
-          : "Arquivo enviado para o cliente com sucesso.",
-        { id: toastId }
-      );
+      toast.success("Arquivo enviado para o cliente com sucesso.", {
+        id: toastId,
+      });
     } catch (error) {
       console.error(error);
 
-      toast.error("Erro ao enviar arquivo.", {
-        id: toastId,
-      });
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Erro ao enviar arquivo.",
+        {
+          id: toastId,
+        }
+      );
     }
   }
 
- if (carregandoAuth) {
-  return <AuthLoading />;
-}
+  if (carregandoAuth) {
+    return <AuthLoading />;
+  }
 
   const historicoFiltrado = historico.filter((item) => {
     const termo = busca.toLowerCase();
@@ -423,7 +456,7 @@ export default function ArquivosPage() {
                   Exportação aos clientes
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
-                  Envie arquivos para um cliente específico ou para todos.
+                  Envie arquivos para um cliente específico.
                 </p>
               </div>
 
@@ -440,7 +473,6 @@ export default function ArquivosPage() {
               className="mt-2 h-12 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 text-sm outline-none transition focus:border-[#172E49]"
             >
               <option value="">Selecione o cliente</option>
-              <option value="TODOS">Enviar para todos os clientes</option>
 
               {clientes.map((cliente) => (
                 <option key={cliente.id} value={cliente.id}>

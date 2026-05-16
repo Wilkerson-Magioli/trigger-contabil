@@ -15,9 +15,22 @@ import portalClienteRoutes from './routes/portalClienteRoutes';
 
 const app = express();
 
-app.use(cors());
+app.use(
+  cors({
+    origin: [
+      'http://localhost:3000',
+      'http://localhost:3001'
+    ],
+    credentials: true
+  })
+);
+
 app.use(express.json());
-app.use('/uploads', express.static(path.resolve(__dirname, '..', 'uploads')));
+
+app.use(
+  '/uploads',
+  express.static(path.resolve(__dirname, '..', 'uploads'))
+);
 
 app.get('/', (req, res) => {
   res.json({

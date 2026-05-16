@@ -1,6 +1,11 @@
 import { Request, Response } from 'express';
+import { TipoNotificacao } from '@prisma/client';
+
 import { prisma } from '../prisma';
-import { enviarNotificacao } from '../services/notificacaoService';
+import {
+  criarNotificacaoAutomatica,
+  notificarFuncionarios
+} from '../services/notificacaoAutomaticaService';
 
 function tipoDocumentoNormalizado(tipo?: string | null) {
   return String(tipo || '').trim().toUpperCase();
@@ -17,36 +22,39 @@ export async function criarDocumento(req: Request, res: Response) {
         caminho: file?.path,
         tipo: req.body.tipo || 'INTERNO',
         status: req.body.status || 'PENDENTE',
-        vencimento: req.body.vencimento ? new Date(req.body.vencimento) : undefined,
-        clienteId: req.body.clienteId ? Number(req.body.clienteId) : undefined
+        vencimento: req.body.vencimento
+          ? new Date(req.body.vencimento)
+          : undefined,
+        clienteId: req.body.clienteId
+          ? Number(req.body.clienteId)
+          : undefined
       },
       include: {
         cliente: true
       }
     });
 
-    console.log('DOCUMENTO CRIADO:', documento.nome);
-    console.log('TIPO DO DOCUMENTO:', documento.tipo);
-    console.log('TIPO NORMALIZADO:', tipoDocumentoNormalizado(documento.tipo));
-    console.log('CLIENTE ID:', documento.clienteId);
-    console.log('EMAIL DO CLIENTE:', documento.cliente?.email);
+    const tipoDocumento = tipoDocumentoNormalizado(documento.tipo);
 
     if (
-      tipoDocumentoNormalizado(documento.tipo) === 'ENVIADO_PARA_CLIENTE' &&
+      tipoDocumento === 'ENVIADO_PARA_CLIENTE' &&
       documento.cliente?.email
     ) {
-      console.log('ENTROU NO ENVIO DE EMAIL PARA CLIENTE');
-
-      await enviarNotificacao({
-        email: documento.cliente.email,
-        nome: documento.cliente.nome,
-        titulo: `Novo documento disponível: ${documento.nome}`,
+      await criarNotificacaoAutomatica({
+        tipo: TipoNotificacao.DOCUMENTO,
+        emailDestino: documento.cliente.email,
+        nomeDestino: documento.cliente.nome,
+        tituloEmail: `Novo documento disponível: ${documento.nome}`,
         mensagem: `Um novo documento foi enviado para você no Trigger Contábil: ${documento.nome}.`
       });
+    }
 
-      console.log('EMAIL DE DOCUMENTO ENVIADO COM SUCESSO');
-    } else {
-      console.log('EMAIL NÃO ENVIADO. CONDIÇÃO NÃO ATENDIDA.');
+    if (tipoDocumento === 'ENVIADO_PELO_CLIENTE') {
+      await notificarFuncionarios({
+        tipo: TipoNotificacao.DOCUMENTO,
+        tituloEmail: `Novo documento enviado pelo cliente: ${documento.nome}`,
+        mensagem: `O cliente ${documento.cliente?.nome || 'Cliente'} enviou um novo documento no Trigger Contábil: ${documento.nome}.`
+      });
     }
 
     return res.status(201).json(documento);
@@ -73,8 +81,6 @@ export async function listarDocumentos(req: Request, res: Response) {
 
     return res.json(documentos);
   } catch (error) {
-    console.error('ERRO AO LISTAR DOCUMENTOS:', error);
-
     return res.status(400).json({
       erro: 'Erro ao listar documentos.',
       detalhes: error instanceof Error ? error.message : error
@@ -93,42 +99,43 @@ export async function atualizarDocumento(req: Request, res: Response) {
         descricao: req.body.descricao,
         tipo: req.body.tipo,
         status: req.body.status,
-        vencimento: req.body.vencimento ? new Date(req.body.vencimento) : undefined,
-        clienteId: req.body.clienteId ? Number(req.body.clienteId) : undefined
+        vencimento: req.body.vencimento
+          ? new Date(req.body.vencimento)
+          : undefined,
+        clienteId: req.body.clienteId
+          ? Number(req.body.clienteId)
+          : undefined
       },
       include: {
         cliente: true
       }
     });
 
-    console.log('DOCUMENTO ATUALIZADO:', documento.nome);
-    console.log('TIPO DO DOCUMENTO:', documento.tipo);
-    console.log('TIPO NORMALIZADO:', tipoDocumentoNormalizado(documento.tipo));
-    console.log('CLIENTE ID:', documento.clienteId);
-    console.log('EMAIL DO CLIENTE:', documento.cliente?.email);
+    const tipoDocumento = tipoDocumentoNormalizado(documento.tipo);
 
     if (
-      tipoDocumentoNormalizado(documento.tipo) === 'ENVIADO_PARA_CLIENTE' &&
+      tipoDocumento === 'ENVIADO_PARA_CLIENTE' &&
       documento.cliente?.email
     ) {
-      console.log('ENTROU NO ENVIO DE EMAIL DE ATUALIZAÇÃO');
-
-      await enviarNotificacao({
-        email: documento.cliente.email,
-        nome: documento.cliente.nome,
-        titulo: `Documento atualizado: ${documento.nome}`,
+      await criarNotificacaoAutomatica({
+        tipo: TipoNotificacao.DOCUMENTO,
+        emailDestino: documento.cliente.email,
+        nomeDestino: documento.cliente.nome,
+        tituloEmail: `Documento atualizado: ${documento.nome}`,
         mensagem: `Um documento disponível para você foi atualizado no Trigger Contábil: ${documento.nome}.`
       });
+    }
 
-      console.log('EMAIL DE ATUALIZAÇÃO ENVIADO COM SUCESSO');
-    } else {
-      console.log('EMAIL NÃO ENVIADO. CONDIÇÃO NÃO ATENDIDA.');
+    if (tipoDocumento === 'ENVIADO_PELO_CLIENTE') {
+      await notificarFuncionarios({
+        tipo: TipoNotificacao.DOCUMENTO,
+        tituloEmail: `Documento enviado pelo cliente atualizado: ${documento.nome}`,
+        mensagem: `Um documento enviado pelo cliente ${documento.cliente?.nome || 'Cliente'} foi atualizado no Trigger Contábil: ${documento.nome}.`
+      });
     }
 
     return res.json(documento);
   } catch (error) {
-    console.error('ERRO AO ATUALIZAR DOCUMENTO:', error);
-
     return res.status(400).json({
       erro: 'Erro ao atualizar documento.',
       detalhes: error instanceof Error ? error.message : error
@@ -148,8 +155,6 @@ export async function excluirDocumento(req: Request, res: Response) {
       mensagem: 'Documento excluído com sucesso.'
     });
   } catch (error) {
-    console.error('ERRO AO EXCLUIR DOCUMENTO:', error);
-
     return res.status(400).json({
       erro: 'Erro ao excluir documento.',
       detalhes: error instanceof Error ? error.message : error

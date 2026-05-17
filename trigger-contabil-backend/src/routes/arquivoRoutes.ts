@@ -1,4 +1,9 @@
 import { Router } from 'express';
+import { TipoAcesso } from '@prisma/client';
+
+import { authMiddleware } from '../middlewares/authMiddleware';
+import { allowAccess } from '../middlewares/accessMiddleware';
+import { upload } from '../middlewares/uploadMiddleware';
 
 import {
   importarArquivo,
@@ -7,9 +12,10 @@ import {
   excluirImportacao
 } from '../controllers/arquivoController';
 
-import { upload } from '../middlewares/uploadMiddleware';
-
 const router = Router();
+
+router.use(authMiddleware);
+router.use(allowAccess(TipoAcesso.FUNCIONARIO));
 
 router.get('/', listarImportacoes);
 

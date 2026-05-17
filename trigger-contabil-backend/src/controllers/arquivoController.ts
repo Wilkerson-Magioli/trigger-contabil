@@ -1,10 +1,11 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
 import { TipoNotificacao } from '@prisma/client';
 
 import { prisma } from '../prisma';
+import { AuthRequest } from '../middlewares/authMiddleware';
 import { criarNotificacaoAutomatica } from '../services/notificacaoAutomaticaService';
 
-export async function importarArquivo(req: Request, res: Response) {
+export async function importarArquivo(req: AuthRequest, res: Response) {
   try {
     const file = req.file;
 
@@ -26,14 +27,16 @@ export async function importarArquivo(req: Request, res: Response) {
 
     return res.status(201).json(importacao);
   } catch (error) {
+    console.error('ERRO AO IMPORTAR ARQUIVO:', error);
+
     return res.status(400).json({
       erro: 'Erro ao importar arquivo.',
-      detalhes: error
+      detalhes: error instanceof Error ? error.message : error
     });
   }
 }
 
-export async function listarImportacoes(req: Request, res: Response) {
+export async function listarImportacoes(req: AuthRequest, res: Response) {
   try {
     const importacoes = await prisma.importacao.findMany({
       include: { cliente: true },
@@ -44,12 +47,12 @@ export async function listarImportacoes(req: Request, res: Response) {
   } catch (error) {
     return res.status(400).json({
       erro: 'Erro ao listar importações.',
-      detalhes: error
+      detalhes: error instanceof Error ? error.message : error
     });
   }
 }
 
-export async function enviarArquivoParaCliente(req: Request, res: Response) {
+export async function enviarArquivoParaCliente(req: AuthRequest, res: Response) {
   try {
     const file = req.file;
 
@@ -59,6 +62,12 @@ export async function enviarArquivoParaCliente(req: Request, res: Response) {
 
     if (!req.body.clienteId) {
       return res.status(400).json({ erro: 'Cliente não informado.' });
+    }
+
+    if (!req.usuario?.id) {
+      return res.status(401).json({
+        erro: 'Usuário não autenticado. Faça login novamente.'
+      });
     }
 
     const cliente = await prisma.cliente.findUnique({
@@ -72,10 +81,10 @@ export async function enviarArquivoParaCliente(req: Request, res: Response) {
     const documento = await prisma.documento.create({
       data: {
         nome: req.body.nome || file.originalname,
-        descricao: req.body.descricao,
+        descricao: req.body.descricao || 'Arquivo enviado pelo escritório.',
         caminho: file.path,
         tipo: 'ENVIADO_PARA_CLIENTE',
-        status: 'ENVIADO',
+        status: 'PENDENTE',
         clienteId: cliente.id
       }
     });
@@ -92,15 +101,26 @@ export async function enviarArquivoParaCliente(req: Request, res: Response) {
       include: { cliente: true }
     });
 
-    if (cliente.email) {
-      await criarNotificacaoAutomatica({
-        tipo: TipoNotificacao.DOCUMENTO,
-        emailDestino: cliente.email,
-        nomeDestino: cliente.nome,
-        tituloEmail: `Novo arquivo disponível: ${documento.nome}`,
-        mensagem: `O escritório enviou um novo arquivo para você no Trigger Contábil: ${documento.nome}.`
-      });
-    }
+    await criarNotificacaoAutomatica({
+      tipo: TipoNotificacao.DOCUMENTO,
+      emailDestino: cliente.email,
+      nomeDestino: cliente.nome,
+      tituloEmail: `Novo arquivo disponível: ${documento.nome}`,
+      mensagem: `O escritório enviou um novo arquivo para o cliente ${cliente.nome}: ${documento.nome}.`,
+      usuarioId: req.usuario.id
+    });
+
+    await prisma.tarefa.create({
+      data: {
+        titulo: `Acompanhar arquivo enviado: ${documento.nome}`,
+        descricao: `Arquivo exportado para o cliente ${cliente.nome}. Verificar se houve retorno ou confirmação.`,
+        status: 'A_FAZER',
+        prioridade: 'MEDIA',
+        clienteId: cliente.id,
+        responsavelId: req.usuario.id,
+        criadoPorId: req.usuario.id
+      }
+    });
 
     return res.status(201).json({
       mensagem: 'Arquivo enviado para o cliente com sucesso.',
@@ -108,14 +128,16 @@ export async function enviarArquivoParaCliente(req: Request, res: Response) {
       importacao
     });
   } catch (error) {
+    console.error('ERRO AO ENVIAR ARQUIVO PARA CLIENTE:', error);
+
     return res.status(400).json({
       erro: 'Erro ao enviar arquivo para cliente.',
-      detalhes: error
+      detalhes: error instanceof Error ? error.message : error
     });
   }
 }
 
-export async function excluirImportacao(req: Request, res: Response) {
+export async function excluirImportacao(req: AuthRequest, res: Response) {
   try {
     await prisma.importacao.delete({
       where: { id: Number(req.params.id) }
@@ -125,7 +147,7 @@ export async function excluirImportacao(req: Request, res: Response) {
   } catch (error) {
     return res.status(400).json({
       erro: 'Erro ao excluir registro.',
-      detalhes: error
+      detalhes: error instanceof Error ? error.message : error
     });
   }
 }

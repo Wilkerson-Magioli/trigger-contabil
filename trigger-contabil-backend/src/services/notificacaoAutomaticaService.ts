@@ -44,13 +44,18 @@ export async function criarNotificacaoAutomatica({
     }
   });
 
-  if (process.env.MAIL_DISABLED === 'true') {
+  console.log('NOTIFICAÇÃO CRIADA COM SUCESSO:', notificacao.id);
+
+  const emailAtivado = process.env.EMAIL_ENABLED === 'true';
+
+  if (!emailAtivado) {
+    console.log('E-MAIL DESABILITADO. NOTIFICAÇÃO MANTIDA NO SISTEMA.');
     return notificacao;
   }
 
   if (emailDestino) {
     try {
-      await sendEmail({
+      const resultado = await sendEmail({
         to: emailDestino,
         subject: tituloEmail,
         text: mensagem,
@@ -60,19 +65,18 @@ export async function criarNotificacaoAutomatica({
         `
       });
 
-      await prisma.notificacao.update({
-        where: {
-          id: notificacao.id
-        },
-        data: {
-          enviadaEmail: true
-        }
-      });
+      if (resultado?.success && !resultado?.skipped) {
+        await prisma.notificacao.update({
+          where: {
+            id: notificacao.id
+          },
+          data: {
+            enviadaEmail: true
+          }
+        });
+      }
     } catch (error) {
-      console.log(
-        'E-mail não enviado, mas a notificação foi salva no sistema.'
-      );
-
+      console.log('E-mail não enviado, mas a notificação foi salva.');
       console.error(error);
     }
   }

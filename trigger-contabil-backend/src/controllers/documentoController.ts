@@ -1,17 +1,15 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
 import { TipoNotificacao } from '@prisma/client';
 
 import { prisma } from '../prisma';
-import {
-  criarNotificacaoAutomatica,
-  notificarFuncionarios
-} from '../services/notificacaoAutomaticaService';
+import { AuthRequest } from '../middlewares/authMiddleware';
+import { criarNotificacaoAutomatica } from '../services/notificacaoAutomaticaService';
 
 function tipoDocumentoNormalizado(tipo?: string | null) {
   return String(tipo || '').trim().toUpperCase();
 }
 
-export async function criarDocumento(req: Request, res: Response) {
+export async function criarDocumento(req: AuthRequest, res: Response) {
   try {
     const file = req.file;
 
@@ -25,9 +23,7 @@ export async function criarDocumento(req: Request, res: Response) {
         vencimento: req.body.vencimento
           ? new Date(req.body.vencimento)
           : undefined,
-        clienteId: req.body.clienteId
-          ? Number(req.body.clienteId)
-          : undefined
+        clienteId: req.body.clienteId ? Number(req.body.clienteId) : undefined
       },
       include: {
         cliente: true
@@ -36,25 +32,35 @@ export async function criarDocumento(req: Request, res: Response) {
 
     const tipoDocumento = tipoDocumentoNormalizado(documento.tipo);
 
-    if (
-      tipoDocumento === 'ENVIADO_PARA_CLIENTE' &&
-      documento.cliente?.email
-    ) {
-      await criarNotificacaoAutomatica({
-        tipo: TipoNotificacao.DOCUMENTO,
-        emailDestino: documento.cliente.email,
-        nomeDestino: documento.cliente.nome,
-        tituloEmail: `Novo documento disponível: ${documento.nome}`,
-        mensagem: `Um novo documento foi enviado para você no Trigger Contábil: ${documento.nome}.`
-      });
-    }
+    if (tipoDocumento === 'ENVIADO_PARA_CLIENTE' && documento.cliente) {
+      try {
+        await criarNotificacaoAutomatica({
+          tipo: TipoNotificacao.DOCUMENTO,
+          emailDestino: documento.cliente.email,
+          nomeDestino: documento.cliente.nome,
+          tituloEmail: `Novo documento disponível: ${documento.nome}`,
+          mensagem: `Um novo documento foi enviado para o cliente ${documento.cliente.nome}: ${documento.nome}.`,
+          usuarioId: req.usuario!.id
+        });
+      } catch (error) {
+        console.error('ERRO AO CRIAR NOTIFICAÇÃO DO DOCUMENTO:', error);
+      }
 
-    if (tipoDocumento === 'ENVIADO_PELO_CLIENTE') {
-      await notificarFuncionarios({
-        tipo: TipoNotificacao.DOCUMENTO,
-        tituloEmail: `Novo documento enviado pelo cliente: ${documento.nome}`,
-        mensagem: `O cliente ${documento.cliente?.nome || 'Cliente'} enviou um novo documento no Trigger Contábil: ${documento.nome}.`
-      });
+      try {
+        await prisma.tarefa.create({
+          data: {
+            titulo: `Acompanhar documento enviado: ${documento.nome}`,
+            descricao: `Documento enviado para o cliente ${documento.cliente.nome}. Acompanhar recebimento e retorno, se necessário.`,
+            status: 'A_FAZER',
+            prioridade: 'MEDIA',
+            clienteId: documento.cliente.id,
+            responsavelId: req.usuario!.id,
+            criadoPorId: req.usuario!.id
+          }
+        });
+      } catch (error) {
+        console.error('ERRO AO CRIAR TAREFA DO DOCUMENTO:', error);
+      }
     }
 
     return res.status(201).json(documento);
@@ -68,7 +74,7 @@ export async function criarDocumento(req: Request, res: Response) {
   }
 }
 
-export async function listarDocumentos(req: Request, res: Response) {
+export async function listarDocumentos(req: AuthRequest, res: Response) {
   try {
     const documentos = await prisma.documento.findMany({
       include: {
@@ -88,7 +94,7 @@ export async function listarDocumentos(req: Request, res: Response) {
   }
 }
 
-export async function atualizarDocumento(req: Request, res: Response) {
+export async function atualizarDocumento(req: AuthRequest, res: Response) {
   try {
     const id = Number(req.params.id);
 
@@ -102,37 +108,12 @@ export async function atualizarDocumento(req: Request, res: Response) {
         vencimento: req.body.vencimento
           ? new Date(req.body.vencimento)
           : undefined,
-        clienteId: req.body.clienteId
-          ? Number(req.body.clienteId)
-          : undefined
+        clienteId: req.body.clienteId ? Number(req.body.clienteId) : undefined
       },
       include: {
         cliente: true
       }
     });
-
-    const tipoDocumento = tipoDocumentoNormalizado(documento.tipo);
-
-    if (
-      tipoDocumento === 'ENVIADO_PARA_CLIENTE' &&
-      documento.cliente?.email
-    ) {
-      await criarNotificacaoAutomatica({
-        tipo: TipoNotificacao.DOCUMENTO,
-        emailDestino: documento.cliente.email,
-        nomeDestino: documento.cliente.nome,
-        tituloEmail: `Documento atualizado: ${documento.nome}`,
-        mensagem: `Um documento disponível para você foi atualizado no Trigger Contábil: ${documento.nome}.`
-      });
-    }
-
-    if (tipoDocumento === 'ENVIADO_PELO_CLIENTE') {
-      await notificarFuncionarios({
-        tipo: TipoNotificacao.DOCUMENTO,
-        tituloEmail: `Documento enviado pelo cliente atualizado: ${documento.nome}`,
-        mensagem: `Um documento enviado pelo cliente ${documento.cliente?.nome || 'Cliente'} foi atualizado no Trigger Contábil: ${documento.nome}.`
-      });
-    }
 
     return res.json(documento);
   } catch (error) {
@@ -143,7 +124,7 @@ export async function atualizarDocumento(req: Request, res: Response) {
   }
 }
 
-export async function excluirDocumento(req: Request, res: Response) {
+export async function excluirDocumento(req: AuthRequest, res: Response) {
   try {
     const id = Number(req.params.id);
 

@@ -11,20 +11,13 @@ export const mailTransporter = nodemailer.createTransport({
 });
 
 if (process.env.MAIL_DISABLED !== 'true') {
-  mailTransporter.verify((error, success) => {
+  mailTransporter.verify((error) => {
     if (error) {
-      console.error(
-        'ERRO NA CONEXÃO COM MAILTRAP:',
-        error
-      );
+      console.error('ERRO NA CONEXÃO COM MAILTRAP:', error);
     } else {
-      console.log(
-        'MAILTRAP CONECTADO COM SUCESSO'
-      );
+      console.log('MAILTRAP CONECTADO COM SUCESSO');
     }
   });
 } else {
-  console.log(
-    'MAIL_DISABLED=true. Mailtrap desativado.'
-  );
+  console.log('MAIL_DISABLED=true. Mailtrap desativado.');
 }

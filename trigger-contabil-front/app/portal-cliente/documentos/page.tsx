@@ -192,6 +192,8 @@ export default function PortalClienteDocumentosPage() {
     (doc) => normalizarStatus(doc.status) === "ATRASADO"
   ).length;
 
+  const totalRecebidos = documentos.length;
+
   const dadosGrafico = [
     {
       nome: "Enviados",
@@ -208,6 +210,11 @@ export default function PortalClienteDocumentosPage() {
       valor: totalAtrasados,
       cor: "#DC2626",
     },
+    {
+      nome: "Recebidos",
+      valor: totalRecebidos,
+      cor: "#2563EB",
+    },
   ];
 
   return (
@@ -220,7 +227,7 @@ export default function PortalClienteDocumentosPage() {
           subtitle="Acompanhe os documentos vinculados ao escritório"
         />
 
-        <section className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <section className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-2xl border border-green-100 bg-green-50 p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <div>
@@ -271,6 +278,24 @@ export default function PortalClienteDocumentosPage() {
 
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-red-700 shadow-sm">
                 <AlertTriangle size={24} />
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-blue-100 bg-blue-50 p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-blue-700">
+                  Recebidos
+                </p>
+
+                <h3 className="mt-2 text-3xl font-bold text-blue-700">
+                  {totalRecebidos}
+                </h3>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-blue-700 shadow-sm">
+                <FileText size={24} />
               </div>
             </div>
           </div>
@@ -433,7 +458,7 @@ export default function PortalClienteDocumentosPage() {
           </h2>
 
           <p className="mb-4 text-sm text-gray-500">
-            Visão geral dos documentos enviados, pendentes e atrasados.
+            Visão geral dos documentos enviados, pendentes, atrasados e recebidos.
           </p>
 
           <div className="h-[320px]">

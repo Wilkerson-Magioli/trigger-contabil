@@ -5,41 +5,8 @@ import { prisma } from '../prisma';
 import { AuthRequest } from '../middlewares/authMiddleware';
 import { criarNotificacaoAutomatica } from '../services/notificacaoAutomaticaService';
 
-export async function criarComunicado(
-  req: AuthRequest,
-  res: Response
-) {
-  try {
-    const comunicado = await prisma.comunicado.create({
-      data: {
-        titulo: req.body.titulo,
-        mensagem: req.body.mensagem,
-        publico: req.body.publico || 'TODOS_CLIENTES',
-        status: req.body.status || 'RASCUNHO',
-        criadoPorId: req.usuario!.id
-      }
-    });
-
-    return res.status(201).json(comunicado);
-  } catch (error) {
-    console.error('ERRO AO CRIAR COMUNICADO:', error);
-
-    return res.status(400).json({
-      erro: 'Erro ao criar comunicado.',
-      detalhes:
-        error instanceof Error
-          ? error.message
-          : error
-    });
-  }
-}
-
 function montarFiltroPublico(publico: string) {
-  const publicoNormalizado = String(
-    publico || ''
-  )
-    .trim()
-    .toUpperCase();
+  const publicoNormalizado = String(publico || '').trim().toUpperCase();
 
   const filtroBase: any = {
     status: 'ATIVO'
@@ -69,162 +36,177 @@ function montarFiltroPublico(publico: string) {
   return filtroBase;
 }
 
-export async function enviarComunicado(
-  req: AuthRequest,
-  res: Response
+async function processarEnvioComunicado(
+  comunicadoId: number,
+  usuarioId: number
 ) {
-  try {
-    const id = Number(req.params.id);
+  const comunicado = await prisma.comunicado.findUnique({
+    where: { id: comunicadoId }
+  });
 
-    const comunicado =
-      await prisma.comunicado.findUnique({
-        where: { id }
+  if (!comunicado) {
+    throw new Error('Comunicado não encontrado.');
+  }
+
+  const clientes = await prisma.cliente.findMany({
+    where: montarFiltroPublico(comunicado.publico)
+  });
+
+  let totalEnviado = 0;
+  let totalErro = 0;
+
+  for (const cliente of clientes) {
+    try {
+      await criarNotificacaoAutomatica({
+        tipo: TipoNotificacao.SISTEMA,
+        emailDestino: cliente.email,
+        nomeDestino: cliente.nome,
+        tituloEmail: `Novo comunicado: ${comunicado.titulo}`,
+        mensagem: `Comunicado enviado para ${cliente.nome}: ${comunicado.titulo}.`,
+        usuarioId
       });
 
-    if (!comunicado) {
-      return res.status(404).json({
-        erro: 'Comunicado não encontrado.'
+      totalEnviado++;
+    } catch (error) {
+      totalErro++;
+      console.error('ERRO AO CRIAR NOTIFICAÇÃO DO COMUNICADO:', error);
+    }
+  }
+
+  await prisma.tarefa.create({
+    data: {
+      titulo: `Acompanhar comunicado: ${comunicado.titulo}`,
+      descricao: `Comunicado enviado para ${clientes.length} cliente(s). Verificar leitura e retorno, se necessário.`,
+      status: 'A_FAZER',
+      prioridade: 'MEDIA',
+      responsavelId: usuarioId,
+      criadoPorId: usuarioId
+    }
+  });
+
+  const comunicadoAtualizado = await prisma.comunicado.update({
+    where: { id: comunicado.id },
+    data: {
+      status: 'ENVIADO',
+      enviadoEm: new Date()
+    }
+  });
+
+  return {
+    comunicado: comunicadoAtualizado,
+    totalClientes: clientes.length,
+    totalEnviado,
+    totalErro
+  };
+}
+
+export async function criarComunicado(req: AuthRequest, res: Response) {
+  try {
+    if (!req.usuario?.id) {
+      return res.status(401).json({
+        erro: 'Usuário não autenticado. Faça login novamente.'
       });
     }
 
-    const clientes =
-      await prisma.cliente.findMany({
-        where: montarFiltroPublico(
-          comunicado.publico
-        )
-      });
+    const comunicado = await prisma.comunicado.create({
+      data: {
+        titulo: req.body.titulo,
+        mensagem: req.body.mensagem,
+        publico: req.body.publico || 'TODOS_CLIENTES',
+        status: 'RASCUNHO',
+        criadoPorId: req.usuario.id
+      }
+    });
 
-    console.log(
-      'CLIENTES ENCONTRADOS:',
-      clientes.length
+    const resultado = await processarEnvioComunicado(
+      comunicado.id,
+      req.usuario.id
     );
 
-    let totalEnviado = 0;
-    let totalErro = 0;
-
-    for (const cliente of clientes) {
-      try {
-        console.log(
-          'CRIANDO NOTIFICAÇÃO PARA:',
-          cliente.email
-        );
-
-        await criarNotificacaoAutomatica({
-          tipo: TipoNotificacao.SISTEMA,
-          emailDestino: cliente.email,
-          nomeDestino: cliente.nome,
-          tituloEmail: `Novo comunicado: ${comunicado.titulo}`,
-          mensagem: `Você recebeu um novo comunicado no Trigger Contábil: ${comunicado.titulo}`
-        });
-
-        totalEnviado++;
-
-        console.log(
-          'NOTIFICAÇÃO CRIADA COM SUCESSO'
-        );
-      } catch (error) {
-        totalErro++;
-
-        console.error(
-          'ERRO AO PROCESSAR CLIENTE:',
-          cliente.email,
-          error
-        );
-      }
-    }
-
-    const comunicadoAtualizado =
-      await prisma.comunicado.update({
-        where: { id },
-        data: {
-          status: 'ENVIADO',
-          enviadoEm: new Date()
-        }
-      });
-
-    return res.json({
-      mensagem: `Comunicado enviado com sucesso.`,
-      totalEnviado,
-      totalErro,
-      comunicado: comunicadoAtualizado
+    return res.status(201).json({
+      mensagem: 'Comunicado criado e enviado com sucesso.',
+      ...resultado
     });
   } catch (error) {
-    console.error(
-      'ERRO AO ENVIAR COMUNICADO:',
-      error
-    );
+    console.error('ERRO AO CRIAR COMUNICADO:', error);
 
     return res.status(400).json({
-      erro: 'Erro ao enviar comunicado.',
-      detalhes:
-        error instanceof Error
-          ? error.message
-          : error
+      erro: 'Erro ao criar comunicado.',
+      detalhes: error instanceof Error ? error.message : error
     });
   }
 }
 
-export async function listarComunicados(
-  req: AuthRequest,
-  res: Response
-) {
+export async function enviarComunicado(req: AuthRequest, res: Response) {
   try {
-    const comunicados =
-      await prisma.comunicado.findMany({
-        include: {
-          criadoPor: true
-        },
-        orderBy: {
-          criadoEm: 'desc'
-        }
+    if (!req.usuario?.id) {
+      return res.status(401).json({
+        erro: 'Usuário não autenticado. Faça login novamente.'
       });
+    }
+
+    const id = Number(req.params.id);
+
+    const resultado = await processarEnvioComunicado(id, req.usuario.id);
+
+    return res.json({
+      mensagem: 'Comunicado enviado com sucesso.',
+      ...resultado
+    });
+  } catch (error) {
+    console.error('ERRO AO ENVIAR COMUNICADO:', error);
+
+    return res.status(400).json({
+      erro: 'Erro ao enviar comunicado.',
+      detalhes: error instanceof Error ? error.message : error
+    });
+  }
+}
+
+export async function listarComunicados(req: AuthRequest, res: Response) {
+  try {
+    const comunicados = await prisma.comunicado.findMany({
+      include: {
+        criadoPor: true
+      },
+      orderBy: {
+        criadoEm: 'desc'
+      }
+    });
 
     return res.json(comunicados);
   } catch (error) {
     return res.status(400).json({
       erro: 'Erro ao listar comunicados.',
-      detalhes:
-        error instanceof Error
-          ? error.message
-          : error
+      detalhes: error instanceof Error ? error.message : error
     });
   }
 }
 
-export async function atualizarComunicado(
-  req: AuthRequest,
-  res: Response
-) {
+export async function atualizarComunicado(req: AuthRequest, res: Response) {
   try {
     const id = Number(req.params.id);
 
-    const comunicado =
-      await prisma.comunicado.update({
-        where: { id },
-        data: {
-          titulo: req.body.titulo,
-          mensagem: req.body.mensagem,
-          publico: req.body.publico,
-          status: req.body.status
-        }
-      });
+    const comunicado = await prisma.comunicado.update({
+      where: { id },
+      data: {
+        titulo: req.body.titulo,
+        mensagem: req.body.mensagem,
+        publico: req.body.publico,
+        status: req.body.status
+      }
+    });
 
     return res.json(comunicado);
   } catch (error) {
     return res.status(400).json({
       erro: 'Erro ao atualizar comunicado.',
-      detalhes:
-        error instanceof Error
-          ? error.message
-          : error
+      detalhes: error instanceof Error ? error.message : error
     });
   }
 }
 
-export async function excluirComunicado(
-  req: AuthRequest,
-  res: Response
-) {
+export async function excluirComunicado(req: AuthRequest, res: Response) {
   try {
     const id = Number(req.params.id);
 
@@ -233,16 +215,12 @@ export async function excluirComunicado(
     });
 
     return res.json({
-      mensagem:
-        'Comunicado excluído com sucesso.'
+      mensagem: 'Comunicado excluído com sucesso.'
     });
   } catch (error) {
     return res.status(400).json({
       erro: 'Erro ao excluir comunicado.',
-      detalhes:
-        error instanceof Error
-          ? error.message
-          : error
+      detalhes: error instanceof Error ? error.message : error
     });
   }
 }

@@ -1,473 +1,344 @@
-"use client";
+'use client';
 
-import { useEffect, useMemo, useState } from "react";
-import { Sidebar } from "../../components/Sidebar";
-import { Header } from "../../components/Header";
-import { apiFetch } from "../../services/api";
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 
-import {
-  DragDropContext,
-  Droppable,
-  Draggable,
-  DropResult,
-} from "@hello-pangea/dnd";
+type StatusTarefa = 'A_FAZER' | 'EM_ANDAMENTO' | 'CONCLUIDO';
+type Prioridade = 'BAIXA' | 'MEDIA' | 'ALTA';
 
-import {
-  CheckCircle2,
-  CircleDashed,
-  Clock3,
-  LoaderCircle,
-  Search,
-  UserRound,
-  CalendarDays,
-  AlertTriangle,
-} from "lucide-react";
+type Cliente = {
+  id: number;
+  nome?: string;
+  razaoSocial?: string;
+  nomeFantasia?: string;
+};
 
-import { toast } from "sonner";
-
-type StatusTarefa = "A_FAZER" | "EM_ANDAMENTO" | "CONCLUIDO";
-type ColunaId = "aFazer" | "emAndamento" | "concluido";
+type Funcionario = {
+  id: number;
+  nome: string;
+  email?: string;
+};
 
 type Tarefa = {
   id: number;
   titulo: string;
-  descricao?: string | null;
+  descricao?: string;
   status: StatusTarefa;
-  prioridade?: string | null;
-  dataLimite?: string | null;
-  cliente?: {
-    nome?: string;
-    razaoSocial?: string;
-    nomeFantasia?: string;
-  } | null;
+  prioridade: Prioridade;
+  cliente?: Cliente;
+  responsavel?: Funcionario;
 };
 
-type KanbanData = {
-  aFazer: Tarefa[];
-  emAndamento: Tarefa[];
-  concluido: Tarefa[];
-};
-
-const kanbanVazio: KanbanData = {
-  aFazer: [],
-  emAndamento: [],
-  concluido: [],
-};
-
-const mapaStatus: Record<ColunaId, StatusTarefa> = {
-  aFazer: "A_FAZER",
-  emAndamento: "EM_ANDAMENTO",
-  concluido: "CONCLUIDO",
-};
-
-function nomeCliente(tarefa: Tarefa) {
-  return (
-    tarefa.cliente?.nome ||
-    tarefa.cliente?.razaoSocial ||
-    tarefa.cliente?.nomeFantasia ||
-    "Cliente não informado"
-  );
-}
-
-function formatarData(data?: string | null) {
-  if (!data) return "Sem prazo";
-
-  return data.substring(0, 10).split("-").reverse().join("/");
-}
-
-function classePrioridade(prioridade?: string | null) {
-  const p = String(prioridade || "BAIXA").toUpperCase();
-
-  if (p === "ALTA") {
-    return {
-      badge: "bg-red-100 text-red-700 border-red-200",
-      barra: "bg-red-500",
-      texto: "Alta",
-    };
-  }
-
-  if (p === "MEDIA" || p === "MÉDIA") {
-    return {
-      badge: "bg-yellow-100 text-yellow-700 border-yellow-200",
-      barra: "bg-yellow-500",
-      texto: "Média",
-    };
-  }
-
-  return {
-    badge: "bg-blue-100 text-blue-700 border-blue-200",
-    barra: "bg-blue-500",
-    texto: "Baixa",
-  };
-}
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
 export default function TarefasPage() {
-  const [kanban, setKanban] = useState<KanbanData>(kanbanVazio);
-  const [carregando, setCarregando] = useState(true);
-  const [busca, setBusca] = useState("");
-  const [filtroPrioridade, setFiltroPrioridade] = useState("TODAS");
+  const router = useRouter();
 
-  async function carregarKanban() {
+  const [tarefas, setTarefas] = useState<Tarefa[]>([]);
+  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [funcionarios, setFuncionarios] = useState<Funcionario[]>([]);
+  const [modalAberto, setModalAberto] = useState(false);
+  const [busca, setBusca] = useState('');
+  const [filtroPrioridade, setFiltroPrioridade] = useState('');
+
+  const [novaTarefa, setNovaTarefa] = useState({
+    titulo: '',
+    descricao: '',
+    prioridade: 'MEDIA' as Prioridade,
+    clienteId: '',
+    responsavelId: '',
+  });
+
+  function sair() {
+    localStorage.removeItem('token');
+    localStorage.removeItem('usuario');
+    router.push('/login');
+  }
+
+  function getToken() {
+    return localStorage.getItem('token');
+  }
+
+  async function apiRequest(endpoint: string, options: RequestInit = {}) {
+    const response = await fetch(`${API_URL}${endpoint}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${getToken()}`,
+        ...(options.headers || {}),
+      },
+    });
+
+    if (!response.ok) {
+      const erro = await response.json().catch(() => null);
+      throw new Error(erro?.message || 'Erro na API');
+    }
+
+    return response.json();
+  }
+
+  async function carregarDados() {
     try {
-      setCarregando(true);
+      const [tarefasData, clientesData, funcionariosData] = await Promise.all([
+        apiRequest('/tarefas/kanban'),
+        apiRequest('/clientes'),
+        apiRequest('/usuarios/funcionarios'),
+      ]);
 
-      const data = await apiFetch("/tarefas/kanban");
+      const tarefasNormalizadas = Array.isArray(tarefasData)
+        ? tarefasData
+        : [
+            ...(tarefasData.aFazer || []),
+            ...(tarefasData.emAndamento || []),
+            ...(tarefasData.concluido || []),
+            ...(tarefasData.concluidas || []),
+          ];
 
-      setKanban({
-        aFazer: Array.isArray(data?.aFazer) ? data.aFazer : [],
-        emAndamento: Array.isArray(data?.emAndamento)
-          ? data.emAndamento
-          : [],
-        concluido: Array.isArray(data?.concluido) ? data.concluido : [],
-      });
+      setTarefas(tarefasNormalizadas);
+      setClientes(clientesData);
+      setFuncionarios(funcionariosData);
     } catch (error) {
       console.error(error);
-
-      toast.error("Erro ao carregar tarefas.");
-
-      setKanban(kanbanVazio);
-    } finally {
-      setCarregando(false);
     }
   }
 
   useEffect(() => {
-    carregarKanban();
+    carregarDados();
   }, []);
 
-  async function atualizarStatus(tarefaId: number, novoStatus: StatusTarefa) {
-    await apiFetch(`/tarefas/${tarefaId}/mover`, {
-      method: "PATCH",
-      body: JSON.stringify({ status: novoStatus }),
-    });
+  function nomeCliente(cliente?: Cliente) {
+    return (
+      cliente?.nomeFantasia ||
+      cliente?.razaoSocial ||
+      cliente?.nome ||
+      'Não definido'
+    );
   }
 
-  async function onDragEnd(result: DropResult) {
-    const { source, destination, draggableId } = result;
+  function prioridadeClass(prioridade: Prioridade) {
+    if (prioridade === 'ALTA') return 'bg-red-100 text-red-700 border-red-200';
 
-    if (!destination) return;
+    if (prioridade === 'MEDIA') {
+      return 'bg-yellow-100 text-yellow-700 border-yellow-200';
+    }
 
-    const origem = source.droppableId as ColunaId;
-    const destino = destination.droppableId as ColunaId;
+    return 'bg-green-100 text-green-700 border-green-200';
+  }
 
-    if (!mapaStatus[origem] || !mapaStatus[destino]) return;
+  const tarefasFiltradas = useMemo(() => {
+    return tarefas.filter((tarefa) => {
+      const texto = busca.toLowerCase();
 
-    const novoKanban: KanbanData = {
-      aFazer: [...kanban.aFazer],
-      emAndamento: [...kanban.emAndamento],
-      concluido: [...kanban.concluido],
-    };
+      const encontrouBusca =
+        tarefa.titulo.toLowerCase().includes(texto) ||
+        nomeCliente(tarefa.cliente).toLowerCase().includes(texto);
 
-    const colunaOrigem = novoKanban[origem];
-    const colunaDestino = novoKanban[destino];
+      const encontrouPrioridade =
+        !filtroPrioridade || tarefa.prioridade === filtroPrioridade;
 
-    const [tarefaMovida] = colunaOrigem.splice(source.index, 1);
+      return encontrouBusca && encontrouPrioridade;
+    });
+  }, [tarefas, busca, filtroPrioridade]);
 
-    if (!tarefaMovida) return;
+  function tarefasPorStatus(status: StatusTarefa) {
+    return tarefasFiltradas.filter((tarefa) => tarefa.status === status);
+  }
 
-    tarefaMovida.status = mapaStatus[destino];
-
-    colunaDestino.splice(destination.index, 0, tarefaMovida);
-
-    setKanban(novoKanban);
+  async function criarTarefa() {
+    if (!novaTarefa.titulo.trim()) {
+      alert('Informe o título da tarefa.');
+      return;
+    }
 
     try {
-      if (origem !== destino) {
-        await atualizarStatus(Number(draggableId), mapaStatus[destino]);
+      await apiRequest('/tarefas', {
+        method: 'POST',
+        body: JSON.stringify({
+          titulo: novaTarefa.titulo,
+          descricao: novaTarefa.descricao,
+          prioridade: novaTarefa.prioridade,
+          status: 'A_FAZER',
+          clienteId: novaTarefa.clienteId ? Number(novaTarefa.clienteId) : null,
+          responsavelId: novaTarefa.responsavelId
+            ? Number(novaTarefa.responsavelId)
+            : null,
+        }),
+      });
 
-        toast.success("Tarefa movida com sucesso.");
-      }
+      setModalAberto(false);
+
+      setNovaTarefa({
+        titulo: '',
+        descricao: '',
+        prioridade: 'MEDIA',
+        clienteId: '',
+        responsavelId: '',
+      });
+
+      await carregarDados();
     } catch (error) {
       console.error(error);
-
-      toast.error("Erro ao mover tarefa.");
-
-      await carregarKanban();
+      alert('Erro ao criar tarefa.');
     }
   }
 
-  const kanbanFiltrado = useMemo(() => {
-    function filtrar(tarefas: Tarefa[]) {
-      return tarefas.filter((tarefa) => {
-        const textoBusca = busca.toLowerCase();
-
-        const correspondeBusca =
-          tarefa.titulo.toLowerCase().includes(textoBusca) ||
-          String(tarefa.descricao || "")
-            .toLowerCase()
-            .includes(textoBusca) ||
-          nomeCliente(tarefa).toLowerCase().includes(textoBusca);
-
-        const prioridade = String(tarefa.prioridade || "BAIXA").toUpperCase();
-
-        const correspondePrioridade =
-          filtroPrioridade === "TODAS" || prioridade === filtroPrioridade;
-
-        return correspondeBusca && correspondePrioridade;
+  async function atualizarStatus(id: number, status: StatusTarefa) {
+    try {
+      await apiRequest(`/tarefas/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ status }),
       });
+
+      setTarefas((tarefasAtuais) =>
+        tarefasAtuais.map((tarefa) =>
+          tarefa.id === id ? { ...tarefa, status } : tarefa
+        )
+      );
+    } catch (error) {
+      console.error(error);
+      alert('Erro ao atualizar tarefa.');
+      carregarDados();
     }
-
-    return {
-      aFazer: filtrar(kanban.aFazer),
-      emAndamento: filtrar(kanban.emAndamento),
-      concluido: filtrar(kanban.concluido),
-    };
-  }, [kanban, busca, filtroPrioridade]);
-
-  const totalTarefas =
-    kanban.aFazer.length + kanban.emAndamento.length + kanban.concluido.length;
-
-  function CardResumo({
-    titulo,
-    valor,
-    descricao,
-    icone,
-  }: {
-    titulo: string;
-    valor: number;
-    descricao: string;
-    icone: React.ReactNode;
-  }) {
-    return (
-      <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-gray-500">{titulo}</p>
-
-            <h3 className="mt-2 text-3xl font-bold text-[#172E49]">
-              {valor}
-            </h3>
-          </div>
-
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#172E49]/10 text-[#172E49]">
-            {icone}
-          </div>
-        </div>
-
-        <p className="mt-4 text-xs text-gray-500">{descricao}</p>
-      </div>
-    );
   }
 
-  function SkeletonKanban() {
-    return (
-      <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        {[1, 2, 3].map((item) => (
-          <div
-            key={item}
-            className="min-h-[620px] rounded-3xl border border-gray-100 bg-white p-6 shadow-sm"
-          >
-            <div className="mb-6 h-8 w-40 animate-pulse rounded bg-gray-200" />
-
-            <div className="space-y-5">
-              {[1, 2, 3].map((card) => (
-                <div
-                  key={card}
-                  className="h-44 animate-pulse rounded-2xl bg-gray-100"
-                />
-              ))}
-            </div>
-          </div>
-        ))}
-      </section>
-    );
+  function onDragStart(event: React.DragEvent<HTMLDivElement>, id: number) {
+    event.dataTransfer.setData('tarefaId', String(id));
   }
 
-  function CardTarefa({
-    tarefa,
-    index,
-  }: {
-    tarefa: Tarefa;
-    index: number;
-  }) {
-    const prioridade = classePrioridade(tarefa.prioridade);
+  function onDrop(event: React.DragEvent<HTMLDivElement>, status: StatusTarefa) {
+    event.preventDefault();
 
-    return (
-      <Draggable draggableId={String(tarefa.id)} index={index}>
-        {(provided, snapshot) => (
-          <article
-            ref={provided.innerRef}
-            {...provided.draggableProps}
-            {...provided.dragHandleProps}
-            className={`group relative overflow-hidden rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition-all duration-200 ${
-              snapshot.isDragging
-                ? "scale-[1.04] rotate-[1deg] shadow-2xl"
-                : "hover:-translate-y-1 hover:shadow-xl"
-            }`}
-          >
-            <div
-              className={`absolute left-0 top-0 h-full w-1.5 ${prioridade.barra}`}
-            />
+    const id = Number(event.dataTransfer.getData('tarefaId'));
 
-            <div className="flex items-start justify-between gap-3 pl-2">
-              <div>
-                <h3 className="line-clamp-2 text-base font-bold leading-snug text-gray-900">
-                  {tarefa.titulo}
-                </h3>
-
-                <div className="mt-2 flex items-center gap-2 text-xs text-gray-500">
-                  <Clock3 size={14} />
-                  <span>Movimente para atualizar o status</span>
-                </div>
-              </div>
-
-              <span
-                className={`rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-wide ${prioridade.badge}`}
-              >
-                {prioridade.texto}
-              </span>
-            </div>
-
-            {tarefa.descricao && (
-              <p className="mt-4 line-clamp-3 pl-2 text-sm leading-relaxed text-gray-500">
-                {tarefa.descricao}
-              </p>
-            )}
-
-            <div className="mt-5 space-y-3 rounded-2xl bg-[#F5F7FA] p-4 text-sm text-gray-700">
-              <div className="flex items-center gap-2">
-                <UserRound size={16} className="text-[#172E49]" />
-                <span className="line-clamp-1">{nomeCliente(tarefa)}</span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <CalendarDays size={16} className="text-[#172E49]" />
-                <span>{formatarData(tarefa.dataLimite)}</span>
-              </div>
-            </div>
-          </article>
-        )}
-      </Draggable>
-    );
+    if (id) {
+      atualizarStatus(id, status);
+    }
   }
 
-  function ColunaKanban({
-    droppableId,
-    titulo,
-    tarefas,
-    descricao,
-    icone,
-    cor,
-    fundo,
-    borda,
-  }: {
-    droppableId: ColunaId;
-    titulo: string;
-    tarefas: Tarefa[];
-    descricao: string;
-    icone: React.ReactNode;
-    cor: string;
-    fundo: string;
-    borda: string;
-  }) {
-    return (
-      <section
-        className={`flex min-h-[640px] flex-col rounded-3xl border ${borda} ${fundo} p-5 shadow-sm`}
-      >
-        <div className="mb-5 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div
-              className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-white shadow-sm ${cor}`}
-            >
-              {icone}
-            </div>
+  const total = tarefas.length;
+  const aFazer = tarefas.filter((t) => t.status === 'A_FAZER').length;
+  const emAndamento = tarefas.filter((t) => t.status === 'EM_ANDAMENTO').length;
+  const concluidas = tarefas.filter((t) => t.status === 'CONCLUIDO').length;
 
-            <div>
-              <h2 className="text-lg font-bold text-gray-900">{titulo}</h2>
+  const menu = [
+    { nome: 'Dashboard', href: '/dashboard' },
+    { nome: 'Clientes', href: '/clientes' },
+    { nome: 'Tarefas', href: '/tarefas' },
+    { nome: 'Documentos', href: '/documentos' },
+    { nome: 'Financeiro', href: '/financeiro' },
+    { nome: 'Notificações', href: '/notificacoes' },
+    { nome: 'Comunicados', href: '/comunicados' },
+    { nome: 'Arquivos', href: '/arquivos' },
+  ];
 
-              <p className="text-xs text-gray-500">{descricao}</p>
-            </div>
-          </div>
-
-          <span className="rounded-full bg-white px-3 py-1 text-sm font-bold text-[#172E49] shadow-sm">
-            {tarefas.length}
-          </span>
-        </div>
-
-        <Droppable droppableId={droppableId}>
-          {(provided, snapshot) => (
-            <div
-              ref={provided.innerRef}
-              {...provided.droppableProps}
-              className={`flex-1 rounded-2xl p-2 transition ${
-                snapshot.isDraggingOver
-                  ? "bg-white/80 ring-2 ring-[#172E49]/20"
-                  : "bg-white/30"
-              }`}
-            >
-              <div className="max-h-[560px] space-y-5 overflow-y-auto pr-1">
-                {tarefas.map((tarefa, index) => (
-                  <CardTarefa
-                    key={tarefa.id}
-                    tarefa={tarefa}
-                    index={index}
-                  />
-                ))}
-
-                {provided.placeholder}
-
-                {tarefas.length === 0 && (
-                  <div className="flex min-h-[180px] flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white/70 p-6 text-center">
-                    <CircleDashed size={28} className="mb-3 text-gray-400" />
-
-                    <p className="text-sm font-semibold text-gray-600">
-                      Nenhuma tarefa aqui
-                    </p>
-
-                    <p className="mt-1 text-xs text-gray-400">
-                      Arraste uma tarefa para esta coluna.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </Droppable>
-      </section>
-    );
-  }
+  const colunas = [
+    {
+      titulo: 'A fazer',
+      subtitulo: 'Demandas pendentes',
+      status: 'A_FAZER' as StatusTarefa,
+      fundo: 'bg-red-50',
+      borda: 'border-red-100',
+      faixa: 'border-l-red-400',
+    },
+    {
+      titulo: 'Em andamento',
+      subtitulo: 'Atividades em execução',
+      status: 'EM_ANDAMENTO' as StatusTarefa,
+      fundo: 'bg-yellow-50',
+      borda: 'border-yellow-100',
+      faixa: 'border-l-yellow-400',
+    },
+    {
+      titulo: 'Concluído',
+      subtitulo: 'Tarefas finalizadas',
+      status: 'CONCLUIDO' as StatusTarefa,
+      fundo: 'bg-green-50',
+      borda: 'border-green-100',
+      faixa: 'border-l-green-400',
+    },
+  ];
 
   return (
-    <>
-      <Sidebar />
+    <div className="min-h-screen bg-[#F5F7FA]">
+      <aside className="fixed left-0 top-0 z-40 h-screen w-[260px] bg-[#172E49] px-8 py-12 text-white">
+        <div className="mb-14">
+          <h1 className="text-4xl font-bold">
+            Trigger<span className="text-yellow-400">.</span>
+          </h1>
 
-      <main className="ml-[260px] min-h-screen bg-[#F5F7FA] p-8 xl:p-12">
-        <Header
-          title="Tarefas"
-          subtitle="Acompanhamento de tarefas internas no modelo Kanban"
-        />
+          <p className="text-xs font-semibold">Contábil</p>
+        </div>
 
-        <section className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
+        <nav className="space-y-4 text-sm">
+          {menu.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`block rounded-md px-3 py-2 transition ${
+                item.href === '/tarefas'
+                  ? 'bg-white/15 font-semibold'
+                  : 'hover:bg-white/10'
+              }`}
+            >
+              {item.nome}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="absolute bottom-10 left-8 right-8 border-t border-white/20 pt-6 text-sm">
+          <p className="font-bold">Wilkerson</p>
+          <p>Administrador</p>
+          <p>Trigger Contábil</p>
+
+          <button
+            onClick={sair}
+            className="mt-5 block font-bold text-white hover:text-yellow-300"
+          >
+            Sair
+          </button>
+
+          <p className="mt-5 text-xs text-white/70">Trigger Contábil</p>
+          <p className="text-xs text-white/70">v1.0.0</p>
+        </div>
+      </aside>
+
+      <main className="ml-[260px] min-h-screen p-8">
+        <header className="mb-8">
+          <h1 className="text-3xl font-bold text-[#172E49]">Tarefas</h1>
+
+          <p className="text-sm text-gray-600">
+            Acompanhamento de tarefas internas no modelo Kanban
+          </p>
+        </header>
+
+        <section className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-4">
           <CardResumo
             titulo="Total de tarefas"
-            valor={totalTarefas}
+            valor={total}
             descricao="Quantidade geral cadastrada"
-            icone={<CircleDashed size={24} />}
           />
 
           <CardResumo
             titulo="A fazer"
-            valor={kanban.aFazer.length}
+            valor={aFazer}
             descricao="Demandas ainda não iniciadas"
-            icone={<AlertTriangle size={24} />}
           />
 
           <CardResumo
             titulo="Em andamento"
-            valor={kanban.emAndamento.length}
+            valor={emAndamento}
             descricao="Tarefas em execução"
-            icone={<LoaderCircle size={24} />}
           />
 
           <CardResumo
             titulo="Concluídas"
-            valor={kanban.concluido.length}
+            valor={concluidas}
             descricao="Tarefas finalizadas"
-            icone={<CheckCircle2 size={24} />}
           />
         </section>
 
-        <section className="mb-8 flex flex-col gap-4 rounded-3xl border border-gray-100 bg-white p-5 shadow-sm xl:flex-row xl:items-center xl:justify-between">
+        <section className="mb-8 flex flex-col gap-5 rounded-2xl bg-white p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="text-lg font-bold text-[#172E49]">
               Quadro de tarefas
@@ -478,27 +349,27 @@ export default function TarefasPage() {
             </p>
           </div>
 
-          <div className="flex flex-col gap-3 md:flex-row">
-            <div className="relative">
-              <Search
-                size={18}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
+          <button
+            onClick={() => setModalAberto(true)}
+            className="rounded-xl bg-[#172E49] px-6 py-3 text-sm font-semibold text-white hover:bg-[#0f2238]"
+          >
+            + Nova tarefa
+          </button>
 
-              <input
-                value={busca}
-                onChange={(event) => setBusca(event.target.value)}
-                placeholder="Buscar tarefa, cliente..."
-                className="h-11 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] pl-10 pr-4 text-sm outline-none transition focus:border-[#172E49] md:w-72"
-              />
-            </div>
+          <div className="flex gap-3">
+            <input
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar tarefa, cliente..."
+              className="w-[280px] rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none"
+            />
 
             <select
               value={filtroPrioridade}
-              onChange={(event) => setFiltroPrioridade(event.target.value)}
-              className="h-11 rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 text-sm text-gray-700 outline-none transition focus:border-[#172E49]"
+              onChange={(e) => setFiltroPrioridade(e.target.value)}
+              className="rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none"
             >
-              <option value="TODAS">Todas as prioridades</option>
+              <option value="">Todas as prioridades</option>
               <option value="ALTA">Alta</option>
               <option value="MEDIA">Média</option>
               <option value="BAIXA">Baixa</option>
@@ -506,47 +377,221 @@ export default function TarefasPage() {
           </div>
         </section>
 
-        {carregando ? (
-          <SkeletonKanban />
-        ) : (
-          <DragDropContext onDragEnd={onDragEnd}>
-            <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-              <ColunaKanban
-                droppableId="aFazer"
-                titulo="A fazer"
-                descricao="Demandas pendentes"
-                tarefas={kanbanFiltrado.aFazer}
-                icone={<CircleDashed size={22} />}
-                cor="text-red-600"
-                fundo="bg-red-50/80"
-                borda="border-red-100"
-              />
+        <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+          {colunas.map((coluna) => {
+            const lista = tarefasPorStatus(coluna.status);
 
-              <ColunaKanban
-                droppableId="emAndamento"
-                titulo="Em andamento"
-                descricao="Atividades em execução"
-                tarefas={kanbanFiltrado.emAndamento}
-                icone={<LoaderCircle size={22} />}
-                cor="text-yellow-600"
-                fundo="bg-yellow-50/80"
-                borda="border-yellow-100"
-              />
+            return (
+              <div
+                key={coluna.status}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => onDrop(e, coluna.status)}
+                className={`rounded-2xl border ${coluna.borda} ${coluna.fundo} p-5`}
+              >
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <h3 className="text-xl font-bold text-[#172E49]">
+                      {coluna.titulo}
+                    </h3>
 
-              <ColunaKanban
-                droppableId="concluido"
-                titulo="Concluído"
-                descricao="Tarefas finalizadas"
-                tarefas={kanbanFiltrado.concluido}
-                icone={<CheckCircle2 size={22} />}
-                cor="text-green-600"
-                fundo="bg-green-50/80"
-                borda="border-green-100"
-              />
-            </section>
-          </DragDropContext>
+                    <p className="text-xs text-gray-500">{coluna.subtitulo}</p>
+                  </div>
+
+                  <span className="rounded-full bg-white px-3 py-2 text-xs font-bold shadow">
+                    {lista.length}
+                  </span>
+                </div>
+
+                <div className="max-h-[520px] space-y-4 overflow-y-auto pr-2">
+                  {lista.map((tarefa) => (
+                    <div
+                      key={tarefa.id}
+                      draggable
+                      onDragStart={(e) => onDragStart(e, tarefa.id)}
+                      className={`flex min-h-[265px] cursor-grab flex-col rounded-2xl border-l-4 ${coluna.faixa} bg-white p-4 shadow-sm transition hover:shadow-md`}
+                    >
+                      <div className="mb-3 flex items-start justify-between gap-3">
+                        <h4 className="text-base font-bold text-[#172E49]">
+                          {tarefa.titulo}
+                        </h4>
+
+                        <span
+                          className={`rounded-full border px-3 py-1 text-[11px] font-bold ${prioridadeClass(
+                            tarefa.prioridade
+                          )}`}
+                        >
+                          {tarefa.prioridade}
+                        </span>
+                      </div>
+
+                      {tarefa.descricao && (
+                        <p className="mb-4 line-clamp-3 text-sm leading-relaxed text-gray-500">
+                          {tarefa.descricao}
+                        </p>
+                      )}
+
+                      <div className="mt-auto rounded-xl bg-gray-50 p-3">
+                        <p className="text-xs text-gray-400">Cliente</p>
+
+                        <p className="text-sm font-bold text-[#172E49]">
+                          {nomeCliente(tarefa.cliente)}
+                        </p>
+                      </div>
+
+                      <div className="mt-3 rounded-xl bg-gray-50 p-3">
+                        <p className="text-xs text-gray-400">Responsável</p>
+
+                        <p className="text-sm font-semibold text-[#172E49]">
+                          {tarefa.responsavel?.nome || 'Não definido'}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </section>
+
+        {modalAberto && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6">
+            <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl">
+              <div className="mb-5 flex items-center justify-between">
+                <div>
+                  <h2 className="text-xl font-bold text-[#172E49]">
+                    Nova tarefa
+                  </h2>
+
+                  <p className="text-sm text-gray-500">
+                    Crie uma tarefa manualmente e defina cliente e responsável.
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => setModalAberto(false)}
+                  className="rounded-lg px-3 py-2 text-gray-500 hover:bg-gray-100"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <input
+                  value={novaTarefa.titulo}
+                  onChange={(e) =>
+                    setNovaTarefa({ ...novaTarefa, titulo: e.target.value })
+                  }
+                  placeholder="Título da tarefa"
+                  className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#172E49]"
+                />
+
+                <textarea
+                  value={novaTarefa.descricao}
+                  onChange={(e) =>
+                    setNovaTarefa({
+                      ...novaTarefa,
+                      descricao: e.target.value,
+                    })
+                  }
+                  placeholder="Descrição"
+                  className="min-h-[100px] w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#172E49]"
+                />
+
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <select
+                    value={novaTarefa.prioridade}
+                    onChange={(e) =>
+                      setNovaTarefa({
+                        ...novaTarefa,
+                        prioridade: e.target.value as Prioridade,
+                      })
+                    }
+                    className="rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none"
+                  >
+                    <option value="BAIXA">Baixa</option>
+                    <option value="MEDIA">Média</option>
+                    <option value="ALTA">Alta</option>
+                  </select>
+
+                  <select
+                    value={novaTarefa.clienteId}
+                    onChange={(e) =>
+                      setNovaTarefa({
+                        ...novaTarefa,
+                        clienteId: e.target.value,
+                      })
+                    }
+                    className="rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none"
+                  >
+                    <option value="">Cliente</option>
+
+                    {clientes.map((cliente) => (
+                      <option key={cliente.id} value={cliente.id}>
+                        {nomeCliente(cliente)}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={novaTarefa.responsavelId}
+                    onChange={(e) =>
+                      setNovaTarefa({
+                        ...novaTarefa,
+                        responsavelId: e.target.value,
+                      })
+                    }
+                    className="rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none"
+                  >
+                    <option value="">Responsável</option>
+
+                    {funcionarios.map((funcionario) => (
+                      <option key={funcionario.id} value={funcionario.id}>
+                        {funcionario.nome}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="mt-6 flex justify-end gap-3">
+                <button
+                  onClick={() => setModalAberto(false)}
+                  className="rounded-xl border border-gray-300 px-5 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-100"
+                >
+                  Cancelar
+                </button>
+
+                <button
+                  onClick={criarTarefa}
+                  className="rounded-xl bg-[#172E49] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0f2238]"
+                >
+                  Salvar tarefa
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </main>
-    </>
+    </div>
+  );
+}
+
+function CardResumo({
+  titulo,
+  valor,
+  descricao,
+}: {
+  titulo: string;
+  valor: number;
+  descricao: string;
+}) {
+  return (
+    <div className="rounded-2xl bg-white p-5 shadow-sm">
+      <p className="text-sm text-gray-500">{titulo}</p>
+
+      <h3 className="mt-2 text-3xl font-bold text-[#172E49]">{valor}</h3>
+
+      <p className="mt-3 text-xs text-gray-400">{descricao}</p>
+    </div>
   );
 }

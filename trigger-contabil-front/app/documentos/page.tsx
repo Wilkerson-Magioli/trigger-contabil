@@ -230,7 +230,13 @@ export default function DocumentosPage() {
     setEditando(documento);
     setNome(documento.nome || "");
     setClienteId(String(documento.clienteId || ""));
-    setTipo(documento.tipo || "ENVIADO_PARA_CLIENTE");
+
+    const tipoAtual =
+      documento.tipo === "ENVIADO_PELO_CLIENTE"
+        ? "INTERNO"
+        : documento.tipo || "ENVIADO_PARA_CLIENTE";
+
+    setTipo(tipoAtual);
     setStatus(documento.status || "PENDENTE");
     setVencimento(
       documento.vencimento ? documento.vencimento.substring(0, 10) : ""
@@ -384,9 +390,20 @@ export default function DocumentosPage() {
 
     if (!caminho) return "#";
 
-    const arquivoFinal = caminho.replace("uploads\\", "").replace("uploads/", "");
+    const caminhoNormalizado = caminho.replaceAll("\\", "/");
 
-    return `${API_URL}/uploads/${arquivoFinal}`;
+    const arquivoFinal = caminhoNormalizado.includes("/uploads/")
+      ? caminhoNormalizado.split("/uploads/").pop()
+      : caminhoNormalizado.includes("uploads/")
+      ? caminhoNormalizado.split("uploads/").pop()
+      : caminhoNormalizado.split("/").pop();
+
+    if (!arquivoFinal) return "#";
+
+    return `${API_URL}/uploads/${arquivoFinal
+      .split("/")
+      .map((parte) => encodeURIComponent(parte))
+      .join("/")}`;
   }
 
   const documentosFiltrados = documentos.filter((doc) => {
@@ -715,7 +732,7 @@ export default function DocumentosPage() {
               <option value="ENVIADO_PARA_CLIENTE">
                 Enviado para cliente
               </option>
-              <option value="ENVIADO_PELO_CLIENTE">Enviado pelo cliente</option>
+
               <option value="INTERNO">Interno</option>
             </select>
 

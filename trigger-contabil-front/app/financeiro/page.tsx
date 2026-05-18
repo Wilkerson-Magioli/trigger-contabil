@@ -1,36 +1,8 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
-  CartesianGrid,
-} from "recharts";
-
-import {
-  Banknote,
-  CheckCircle2,
-  Edit3,
-  Plus,
-  Receipt,
-  Search,
-  Trash2,
-  TrendingDown,
-  TrendingUp,
-  Wallet,
-  X,
-} from "lucide-react";
-
-import { toast } from "sonner";
-
-import { Sidebar } from "../../components/Sidebar";
-import { Header } from "../../components/Header";
-import { apiFetch } from "../../services/api";
+import Link from 'next/link';
+import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 type Cliente = {
   id: number;
@@ -39,115 +11,76 @@ type Cliente = {
   nomeFantasia?: string;
 };
 
-type Financeiro = {
+type Lancamento = {
   id: number;
   descricao: string;
-  documento?: string | null;
-  valor: number | string;
+  documento: string;
+  valor: number;
+  status: 'RECEBIDO' | 'A_RECEBER' | 'ATRASADO';
   vencimento: string;
   pagamento?: string | null;
-  status: "RECEBIDO" | "A_RECEBER" | "ATRASADO" | "CANCELADO";
-  clienteId: number;
-  cliente?: Cliente | null;
+  cliente?: Cliente;
 };
 
-type Resumo = {
-  recebido: number;
-  aReceber: number;
-  atrasado: number;
-  cancelado: number;
-  total: number;
-};
-
-const resumoInicial: Resumo = {
-  recebido: 0,
-  aReceber: 0,
-  atrasado: 0,
-  cancelado: 0,
-  total: 0,
-};
-
-function formatarMoeda(valor: number) {
-  return valor.toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
-}
-
-function formatarData(data?: string | null) {
-  if (!data) return "-";
-  return data.substring(0, 10).split("-").reverse().join("/");
-}
-
-function nomeCliente(cliente?: Cliente | null, clienteId?: number) {
-  return (
-    cliente?.nome ||
-    cliente?.razaoSocial ||
-    cliente?.nomeFantasia ||
-    `Cliente ${clienteId || ""}`
-  );
-}
-
-function textoStatus(status: string) {
-  if (status === "RECEBIDO") return "Recebido";
-  if (status === "A_RECEBER") return "A receber";
-  if (status === "ATRASADO") return "Atrasado";
-  if (status === "CANCELADO") return "Cancelado";
-  return status;
-}
-
-function corStatus(status: string) {
-  if (status === "RECEBIDO") return "bg-green-100 text-green-700";
-  if (status === "A_RECEBER") return "bg-yellow-100 text-yellow-700";
-  if (status === "ATRASADO") return "bg-red-100 text-red-700";
-  if (status === "CANCELADO") return "bg-gray-100 text-gray-700";
-  return "bg-gray-100 text-gray-600";
-}
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
 export default function FinanceiroPage() {
-  const [registros, setRegistros] = useState<Financeiro[]>([]);
+  const router = useRouter();
+
   const [clientes, setClientes] = useState<Cliente[]>([]);
-  const [resumo, setResumo] = useState<Resumo>(resumoInicial);
-  const [mostrarFormulario, setMostrarFormulario] = useState(false);
-  const [editando, setEditando] = useState<Financeiro | null>(null);
+  const [lancamentos, setLancamentos] = useState<Lancamento[]>([]);
+  const [busca, setBusca] = useState('');
+  const [modalAberto, setModalAberto] = useState(false);
 
-  const [descricao, setDescricao] = useState("");
-  const [documento, setDocumento] = useState("");
-  const [valor, setValor] = useState("");
-  const [vencimento, setVencimento] = useState("");
-  const [pagamento, setPagamento] = useState("");
-  const [status, setStatus] = useState("A_RECEBER");
-  const [clienteId, setClienteId] = useState("");
+  const [novoLancamento, setNovoLancamento] = useState({
+    clienteId: '',
+    descricao: '',
+    documento: '',
+    valor: '',
+    vencimento: '',
+    pagamento: '',
+    status: 'A_RECEBER',
+  });
 
-  const [busca, setBusca] = useState("");
-  const [carregando, setCarregando] = useState(true);
+  function getToken() {
+    return localStorage.getItem('token');
+  }
+
+  function sair() {
+    localStorage.removeItem('token');
+    localStorage.removeItem('usuario');
+
+    router.push('/login');
+  }
+
+  async function apiRequest(endpoint: string, options: RequestInit = {}) {
+    const response = await fetch(`${API_URL}${endpoint}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${getToken()}`,
+        ...(options.headers || {}),
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error('Erro na API');
+    }
+
+    return response.json();
+  }
 
   async function carregarDados() {
     try {
-      setCarregando(true);
-
-      const [listaFinanceiro, resumoApi, listaClientes] = await Promise.all([
-        apiFetch("/financeiro"),
-        apiFetch("/financeiro/resumo"),
-        apiFetch("/clientes"),
+      const [financeiroData, clientesData] = await Promise.all([
+        apiRequest('/financeiro'),
+        apiRequest('/clientes'),
       ]);
 
-      setRegistros(Array.isArray(listaFinanceiro) ? listaFinanceiro : []);
-
-      setResumo({
-        recebido: Number(resumoApi?.recebido || 0),
-        aReceber: Number(resumoApi?.aReceber || 0),
-        atrasado: Number(resumoApi?.atrasado || 0),
-        cancelado: Number(resumoApi?.cancelado || 0),
-        total: Number(resumoApi?.total || 0),
-      });
-
-      setClientes(Array.isArray(listaClientes) ? listaClientes : []);
+      setLancamentos(financeiroData);
+      setClientes(clientesData);
     } catch (error) {
       console.error(error);
-      toast.error("Erro ao carregar dados financeiros.");
-    } finally {
-      setCarregando(false);
     }
   }
 
@@ -155,508 +88,497 @@ export default function FinanceiroPage() {
     carregarDados();
   }, []);
 
-  function limparFormulario() {
-    setDescricao("");
-    setDocumento("");
-    setValor("");
-    setVencimento("");
-    setPagamento("");
-    setStatus("A_RECEBER");
-    setClienteId("");
-    setEditando(null);
+  function nomeCliente(cliente?: Cliente) {
+    return (
+      cliente?.nomeFantasia ||
+      cliente?.razaoSocial ||
+      cliente?.nome ||
+      'Não definido'
+    );
   }
 
-  function abrirNovo() {
-    limparFormulario();
-    setMostrarFormulario(true);
+  const lancamentosFiltrados = useMemo(() => {
+    return lancamentos.filter((item) => {
+      const texto = busca.toLowerCase();
+
+      return (
+        nomeCliente(item.cliente).toLowerCase().includes(texto) ||
+        item.descricao.toLowerCase().includes(texto) ||
+        item.documento.toLowerCase().includes(texto) ||
+        item.status.toLowerCase().includes(texto)
+      );
+    });
+  }, [lancamentos, busca]);
+
+  const recebido = lancamentos
+    .filter((item) => item.status === 'RECEBIDO')
+    .reduce((acc, item) => acc + Number(item.valor), 0);
+
+  const aReceber = lancamentos
+    .filter((item) => item.status === 'A_RECEBER')
+    .reduce((acc, item) => acc + Number(item.valor), 0);
+
+  const atrasado = lancamentos
+    .filter((item) => item.status === 'ATRASADO')
+    .reduce((acc, item) => acc + Number(item.valor), 0);
+
+  const total = recebido + aReceber + atrasado;
+
+  function formatarMoeda(valor: number) {
+    return valor.toLocaleString('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+    });
   }
 
-  function abrirEditar(item: Financeiro) {
-    setEditando(item);
-    setDescricao(item.descricao || "");
-    setDocumento(item.documento || "");
-    setValor(String(item.valor || ""));
-    setVencimento(item.vencimento ? item.vencimento.substring(0, 10) : "");
-    setPagamento(item.pagamento ? item.pagamento.substring(0, 10) : "");
-    setStatus(item.status || "A_RECEBER");
-    setClienteId(String(item.clienteId || ""));
-    setMostrarFormulario(true);
+  async function criarLancamento() {
+    try {
+      await apiRequest('/financeiro', {
+        method: 'POST',
+        body: JSON.stringify({
+          clienteId: Number(novoLancamento.clienteId),
+          descricao: novoLancamento.descricao,
+          documento: novoLancamento.documento,
+          valor: Number(
+            novoLancamento.valor.replace('.', '').replace(',', '.')
+          ),
+          vencimento: novoLancamento.vencimento,
+          pagamento: novoLancamento.pagamento || null,
+          status: novoLancamento.status,
+        }),
+      });
+
+      setModalAberto(false);
+
+      setNovoLancamento({
+        clienteId: '',
+        descricao: '',
+        documento: '',
+        valor: '',
+        vencimento: '',
+        pagamento: '',
+        status: 'A_RECEBER',
+      });
+
+      carregarDados();
+    } catch (error) {
+      console.error(error);
+      alert('Erro ao criar lançamento.');
+    }
   }
 
-  function fecharFormulario() {
-    setMostrarFormulario(false);
-    limparFormulario();
-  }
-
-  async function salvarFinanceiro(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-
-    if (!clienteId || !descricao || !valor || !vencimento) {
-      toast.warning("Preencha cliente, descrição, valor e vencimento.");
+  async function excluirLancamento(id: number) {
+    if (!confirm('Deseja excluir este lançamento?')) {
       return;
     }
 
-    const toastId = toast.loading(
-      editando ? "Atualizando lançamento..." : "Criando lançamento..."
-    );
-
     try {
-      const body = {
-        descricao,
-        documento,
-        valor,
-        vencimento,
-        pagamento: pagamento || undefined,
-        status,
-        clienteId: Number(clienteId),
-      };
-
-      if (editando) {
-        await apiFetch(`/financeiro/${editando.id}`, {
-          method: "PUT",
-          body: JSON.stringify(body),
-        });
-
-        toast.success("Registro financeiro atualizado com sucesso.", {
-          id: toastId,
-        });
-      } else {
-        await apiFetch("/financeiro", {
-          method: "POST",
-          body: JSON.stringify(body),
-        });
-
-        toast.success("Registro financeiro criado com sucesso.", {
-          id: toastId,
-        });
-      }
-
-      setMostrarFormulario(false);
-      limparFormulario();
-      await carregarDados();
-    } catch (error) {
-      console.error(error);
-
-      toast.error(
-        editando
-          ? "Erro ao atualizar registro financeiro."
-          : "Erro ao criar registro financeiro.",
-        { id: toastId }
-      );
-    }
-  }
-
-  async function excluirFinanceiro(id: number) {
-    const confirmou = window.confirm("Deseja excluir este registro financeiro?");
-    if (!confirmou) return;
-
-    try {
-      await apiFetch(`/financeiro/${id}`, {
-        method: "DELETE",
+      await apiRequest(`/financeiro/${id}`, {
+        method: 'DELETE',
       });
 
-      toast.success("Registro financeiro excluído com sucesso.");
-      await carregarDados();
+      carregarDados();
     } catch (error) {
       console.error(error);
-      toast.error("Erro ao excluir registro financeiro.");
     }
   }
 
-  const cards = [
-    {
-      titulo: "Recebido",
-      valor: formatarMoeda(resumo.recebido),
-      cor: "text-green-700",
-      fundo: "bg-green-50",
-      borda: "border-green-100",
-      icone: <TrendingUp size={24} />,
-    },
-    {
-      titulo: "A receber",
-      valor: formatarMoeda(resumo.aReceber),
-      cor: "text-yellow-700",
-      fundo: "bg-yellow-50",
-      borda: "border-yellow-100",
-      icone: <Wallet size={24} />,
-    },
-    {
-      titulo: "Atrasado",
-      valor: formatarMoeda(resumo.atrasado),
-      cor: "text-red-700",
-      fundo: "bg-red-50",
-      borda: "border-red-100",
-      icone: <TrendingDown size={24} />,
-    },
-    {
-      titulo: "Cancelado",
-      valor: formatarMoeda(resumo.cancelado),
-      cor: "text-gray-700",
-      fundo: "bg-gray-50",
-      borda: "border-gray-200",
-      icone: <X size={24} />,
-    },
-    {
-      titulo: "Total",
-      valor: formatarMoeda(resumo.total),
-      cor: "text-[#172E49]",
-      fundo: "bg-white",
-      borda: "border-gray-100",
-      icone: <Banknote size={24} />,
-    },
+  function badgeStatus(status: string) {
+    if (status === 'RECEBIDO') {
+      return 'bg-green-100 text-green-700';
+    }
+
+    if (status === 'A_RECEBER') {
+      return 'bg-yellow-100 text-yellow-700';
+    }
+
+    return 'bg-red-100 text-red-700';
+  }
+
+  const menu = [
+    { nome: 'Dashboard', href: '/dashboard' },
+    { nome: 'Clientes', href: '/clientes' },
+    { nome: 'Tarefas', href: '/tarefas' },
+    { nome: 'Documentos', href: '/documentos' },
+    { nome: 'Financeiro', href: '/financeiro' },
+    { nome: 'Notificações', href: '/notificacoes' },
+    { nome: 'Comunicados', href: '/comunicados' },
+    { nome: 'Arquivos', href: '/arquivos' },
   ];
-
-  const dadosGrafico = [
-    { nome: "Recebido", valor: resumo.recebido, cor: "#22C55E" },
-    { nome: "A receber", valor: resumo.aReceber, cor: "#EAB308" },
-    { nome: "Atrasado", valor: resumo.atrasado, cor: "#EF4444" },
-    { nome: "Cancelado", valor: resumo.cancelado, cor: "#6B7280" },
-    { nome: "Total", valor: resumo.total, cor: "#172E49" },
-  ];
-
-  const registrosFiltrados = registros.filter((item) => {
-    const termo = busca.toLowerCase();
-
-    return (
-      nomeCliente(item.cliente, item.clienteId).toLowerCase().includes(termo) ||
-      item.descricao.toLowerCase().includes(termo) ||
-      String(item.documento || "").toLowerCase().includes(termo) ||
-      textoStatus(item.status).toLowerCase().includes(termo)
-    );
-  });
 
   return (
-    <>
-      <Sidebar />
+    <div className="min-h-screen bg-[#F5F7FA]">
+      <aside className="fixed left-0 top-0 z-40 h-screen w-[260px] bg-[#172E49] px-8 py-12 text-white">
+        <div className="mb-14">
+          <h1 className="text-4xl font-bold">
+            Trigger<span className="text-yellow-400">.</span>
+          </h1>
 
-      <main className="ml-[260px] min-h-screen bg-[#F5F7FA] p-8 xl:p-12">
-        <Header
-          title="Financeiro"
-          subtitle="Controle financeiro do escritório"
-        />
+          <p className="text-xs font-semibold">Contábil</p>
+        </div>
 
-        {!mostrarFormulario ? (
-          <>
-            <section className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-5">
-              {cards.map((card) => (
-                <div
-                  key={card.titulo}
-                  className={`rounded-2xl border ${card.borda} ${card.fundo} p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg`}
-                >
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <p className={`text-sm font-semibold ${card.cor}`}>
-                        {card.titulo}
-                      </p>
+        <nav className="space-y-4 text-sm">
+          {menu.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`block rounded-md px-3 py-2 transition ${
+                item.href === '/financeiro'
+                  ? 'bg-white/15 font-semibold'
+                  : 'hover:bg-white/10'
+              }`}
+            >
+              {item.nome}
+            </Link>
+          ))}
+        </nav>
 
-                      <strong className={`mt-3 block text-xl ${card.cor}`}>
-                        {carregando ? "..." : card.valor}
-                      </strong>
-                    </div>
+        <div className="absolute bottom-10 left-8 right-8 border-t border-white/20 pt-6 text-sm">
+          <p className="font-bold">Wilkerson</p>
+          <p>Administrador</p>
+          <p>Trigger Contábil</p>
 
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#172E49] shadow-sm">
-                      {card.icone}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </section>
+          <button
+            onClick={sair}
+            className="mt-5 block font-bold text-white hover:text-yellow-300"
+          >
+            Sair
+          </button>
 
-            <section className="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
-              <div className="mb-6 flex flex-col gap-4 border-b border-gray-100 pb-5 xl:flex-row xl:items-center xl:justify-between">
+          <p className="mt-5 text-xs text-white/70">Trigger Contábil</p>
+          <p className="text-xs text-white/70">v1.0.0</p>
+        </div>
+      </aside>
+
+      <main className="ml-[260px] p-8">
+        <header className="mb-10">
+          <h1 className="text-3xl font-bold">Financeiro</h1>
+
+          <p className="text-gray-600">
+            Controle financeiro do escritório
+          </p>
+        </header>
+
+        <section className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-4">
+          <CardFinanceiro
+            titulo="Recebido"
+            valor={formatarMoeda(recebido)}
+            cor="green"
+          />
+
+          <CardFinanceiro
+            titulo="A receber"
+            valor={formatarMoeda(aReceber)}
+            cor="yellow"
+          />
+
+          <CardFinanceiro
+            titulo="Atrasado"
+            valor={formatarMoeda(atrasado)}
+            cor="red"
+          />
+
+          <CardFinanceiro
+            titulo="Total"
+            valor={formatarMoeda(total)}
+            cor="default"
+          />
+        </section>
+
+        <section className="rounded-3xl bg-white p-6 shadow-sm">
+          <div className="mb-6 flex items-center justify-between">
+            <div>
+              <h2 className="text-2xl font-bold text-[#172E49]">
+                Lançamentos financeiros
+              </h2>
+
+              <p className="text-gray-500">
+                Controle recebimentos, vencimentos e status financeiros.
+              </p>
+            </div>
+
+            <button
+              onClick={() => setModalAberto(true)}
+              className="rounded-2xl bg-[#172E49] px-6 py-4 font-semibold text-white hover:bg-[#0f2238]"
+            >
+              + Novo lançamento
+            </button>
+          </div>
+
+          <div className="mb-6 flex items-center justify-between">
+            <input
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar por cliente, descrição, documento ou status..."
+              className="w-full max-w-xl rounded-2xl border border-gray-200 px-4 py-3 outline-none"
+            />
+
+            <div className="rounded-full bg-gray-100 px-4 py-2 text-sm font-semibold text-[#172E49]">
+              {lancamentosFiltrados.length} resultados
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-2xl border border-gray-100">
+            <table className="min-w-full">
+              <thead className="bg-gray-50">
+                <tr className="text-left text-sm text-gray-600">
+                  <th className="px-5 py-4">Cliente</th>
+                  <th className="px-5 py-4">Descrição</th>
+                  <th className="px-5 py-4">Documento</th>
+                  <th className="px-5 py-4">Status</th>
+                  <th className="px-5 py-4">Vencimento</th>
+                  <th className="px-5 py-4">Valor</th>
+                  <th className="px-5 py-4">Ações</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {lancamentosFiltrados.map((item) => (
+                  <tr
+                    key={item.id}
+                    className="border-t border-gray-100 text-sm"
+                  >
+                    <td className="px-5 py-4 font-semibold text-[#172E49]">
+                      {nomeCliente(item.cliente)}
+                    </td>
+
+                    <td className="px-5 py-4">{item.descricao}</td>
+
+                    <td className="px-5 py-4">{item.documento}</td>
+
+                    <td className="px-5 py-4">
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-bold ${badgeStatus(
+                          item.status
+                        )}`}
+                      >
+                        {item.status === 'RECEBIDO'
+                          ? 'Recebido'
+                          : item.status === 'A_RECEBER'
+                          ? 'A receber'
+                          : 'Atrasado'}
+                      </span>
+                    </td>
+
+                    <td className="px-5 py-4">
+                      {new Date(item.vencimento).toLocaleDateString('pt-BR')}
+                    </td>
+
+                    <td className="px-5 py-4 font-bold text-[#172E49]">
+                      {formatarMoeda(Number(item.valor))}
+                    </td>
+
+                    <td className="px-5 py-4">
+                      <button
+                        onClick={() => excluirLancamento(item.id)}
+                        className="rounded-xl bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-100"
+                      >
+                        Excluir
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {modalAberto && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6">
+            <div className="max-h-[95vh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-white p-8">
+              <div className="mb-8 flex items-center justify-between">
                 <div>
-                  <h2 className="text-xl font-bold text-[#172E49]">
-                    Lançamentos financeiros
+                  <h2 className="text-2xl font-bold text-[#172E49]">
+                    Novo lançamento
                   </h2>
 
-                  <p className="mt-1 text-sm text-gray-500">
-                    Controle recebimentos, vencimentos e status financeiros.
+                  <p className="text-gray-500">
+                    Cadastre um novo lançamento financeiro.
                   </p>
                 </div>
 
                 <button
-                  type="button"
-                  onClick={abrirNovo}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-[#172E49] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1F3F63]"
+                  onClick={() => setModalAberto(false)}
+                  className="rounded-xl px-4 py-2 hover:bg-gray-100"
                 >
-                  <Plus size={18} />
-                  Novo lançamento
+                  ✕
                 </button>
               </div>
 
-              <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div className="relative w-full md:max-w-md">
-                  <Search
-                    size={18}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                  />
+              <div className="space-y-5">
+                <div>
+                  <label className="mb-2 block font-semibold">Cliente</label>
+
+                  <select
+                    value={novoLancamento.clienteId}
+                    onChange={(e) =>
+                      setNovoLancamento({
+                        ...novoLancamento,
+                        clienteId: e.target.value,
+                      })
+                    }
+                    className="w-full rounded-2xl border border-gray-200 px-4 py-4 outline-none"
+                  >
+                    <option value="">Selecione o cliente</option>
+
+                    {clientes.map((cliente) => (
+                      <option key={cliente.id} value={cliente.id}>
+                        {nomeCliente(cliente)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-2 block font-semibold">Descrição</label>
 
                   <input
-                    value={busca}
-                    onChange={(e) => setBusca(e.target.value)}
-                    placeholder="Buscar por cliente, descrição, documento ou status..."
-                    className="h-11 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] pl-10 pr-4 text-sm outline-none transition focus:border-[#172E49]"
+                    value={novoLancamento.descricao}
+                    onChange={(e) =>
+                      setNovoLancamento({
+                        ...novoLancamento,
+                        descricao: e.target.value,
+                      })
+                    }
+                    placeholder="Ex: Honorários contábeis"
+                    className="w-full rounded-2xl border border-gray-200 px-4 py-4 outline-none"
                   />
                 </div>
 
-                <span className="rounded-full bg-[#172E49]/10 px-4 py-2 text-xs font-bold text-[#172E49]">
-                  {registrosFiltrados.length} resultado
-                  {registrosFiltrados.length === 1 ? "" : "s"}
-                </span>
+                <div>
+                  <label className="mb-2 block font-semibold">Documento</label>
+
+                  <input
+                    value={novoLancamento.documento}
+                    onChange={(e) =>
+                      setNovoLancamento({
+                        ...novoLancamento,
+                        documento: e.target.value,
+                      })
+                    }
+                    placeholder="Ex: NF 001"
+                    className="w-full rounded-2xl border border-gray-200 px-4 py-4 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block font-semibold">Valor</label>
+
+                  <input
+                    value={novoLancamento.valor}
+                    onChange={(e) =>
+                      setNovoLancamento({
+                        ...novoLancamento,
+                        valor: e.target.value,
+                      })
+                    }
+                    placeholder="Ex: 2500.00"
+                    className="w-full rounded-2xl border border-gray-200 px-4 py-4 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block font-semibold">
+                    Vencimento
+                  </label>
+
+                  <input
+                    type="date"
+                    value={novoLancamento.vencimento}
+                    onChange={(e) =>
+                      setNovoLancamento({
+                        ...novoLancamento,
+                        vencimento: e.target.value,
+                      })
+                    }
+                    className="w-full rounded-2xl border border-gray-200 px-4 py-4 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block font-semibold">
+                    Pagamento
+                  </label>
+
+                  <input
+                    type="date"
+                    value={novoLancamento.pagamento}
+                    onChange={(e) =>
+                      setNovoLancamento({
+                        ...novoLancamento,
+                        pagamento: e.target.value,
+                      })
+                    }
+                    className="w-full rounded-2xl border border-gray-200 px-4 py-4 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block font-semibold">Status</label>
+
+                  <select
+                    value={novoLancamento.status}
+                    onChange={(e) =>
+                      setNovoLancamento({
+                        ...novoLancamento,
+                        status: e.target.value,
+                      })
+                    }
+                    className="w-full rounded-2xl border border-gray-200 px-4 py-4 outline-none"
+                  >
+                    <option value="RECEBIDO">Recebido</option>
+                    <option value="A_RECEBER">A receber</option>
+                    <option value="ATRASADO">Atrasado</option>
+                  </select>
+                </div>
               </div>
 
-              <div className="overflow-hidden rounded-2xl border border-gray-100">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-[#F5F7FA]">
-                    <tr className="text-gray-600">
-                      <th className="px-5 py-4">Cliente</th>
-                      <th className="px-5 py-4">Descrição</th>
-                      <th className="px-5 py-4">Documento</th>
-                      <th className="px-5 py-4 text-center">Status</th>
-                      <th className="px-5 py-4">Vencimento</th>
-                      <th className="px-5 py-4">Valor</th>
-                      <th className="px-5 py-4 text-center">Ações</th>
-                    </tr>
-                  </thead>
+              <div className="mt-8 flex justify-end gap-3">
+                <button
+                  onClick={() => setModalAberto(false)}
+                  className="rounded-2xl border border-gray-300 px-6 py-3 font-semibold text-gray-600"
+                >
+                  Cancelar
+                </button>
 
-                  <tbody>
-                    {carregando ? (
-                      <tr>
-                        <td
-                          colSpan={7}
-                          className="px-5 py-10 text-center text-gray-500"
-                        >
-                          Carregando lançamentos...
-                        </td>
-                      </tr>
-                    ) : registrosFiltrados.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={7}
-                          className="px-5 py-10 text-center text-gray-500"
-                        >
-                          Nenhum lançamento financeiro encontrado.
-                        </td>
-                      </tr>
-                    ) : (
-                      registrosFiltrados.map((item) => (
-                        <tr
-                          key={item.id}
-                          className="border-t border-gray-100 transition hover:bg-[#F5F7FA]"
-                        >
-                          <td className="px-5 py-4 font-semibold text-gray-800">
-                            {nomeCliente(item.cliente, item.clienteId)}
-                          </td>
-
-                          <td className="px-5 py-4 text-gray-600">
-                            {item.descricao}
-                          </td>
-
-                          <td className="px-5 py-4 text-gray-600">
-                            {item.documento || "-"}
-                          </td>
-
-                          <td className="px-5 py-4 text-center">
-                            <span
-                              className={`rounded-full px-3 py-1 text-xs font-bold ${corStatus(
-                                item.status
-                              )}`}
-                            >
-                              {textoStatus(item.status)}
-                            </span>
-                          </td>
-
-                          <td className="px-5 py-4 text-gray-600">
-                            {formatarData(item.vencimento)}
-                          </td>
-
-                          <td className="px-5 py-4 font-bold text-[#172E49]">
-                            {formatarMoeda(Number(item.valor))}
-                          </td>
-
-                          <td className="px-5 py-4">
-                            <div className="flex justify-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => abrirEditar(item)}
-                                className="flex items-center gap-1 rounded-lg bg-[#172E49]/10 px-3 py-2 text-xs font-bold text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
-                              >
-                                <Edit3 size={14} />
-                                Editar
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => excluirFinanceiro(item.id)}
-                                className="flex items-center gap-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-600 hover:text-white"
-                              >
-                                <Trash2 size={14} />
-                                Excluir
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                <button
+                  onClick={criarLancamento}
+                  className="rounded-2xl bg-[#172E49] px-6 py-3 font-semibold text-white hover:bg-[#0f2238]"
+                >
+                  Salvar lançamento
+                </button>
               </div>
-            </section>
-
-            <section className="mx-auto mt-8 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
-              <div className="mb-6">
-                <h2 className="text-xl font-bold text-[#172E49]">
-                  Resumo financeiro
-                </h2>
-
-                <p className="mt-1 text-sm text-gray-500">
-                  Comparativo entre valores recebidos, a receber, atrasados,
-                  cancelados e o total.
-                </p>
-              </div>
-
-              <div className="h-[320px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={dadosGrafico}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="nome" />
-                    <YAxis />
-                    <Tooltip
-                      formatter={(value) => formatarMoeda(Number(value))}
-                    />
-
-                    <Bar dataKey="valor" radius={[8, 8, 0, 0]}>
-                      {dadosGrafico.map((item) => (
-                        <Cell key={item.nome} fill={item.cor} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </section>
-          </>
-        ) : (
-          <form
-            onSubmit={salvarFinanceiro}
-            className="mx-auto max-w-[820px] rounded-3xl border border-gray-100 bg-white p-6 shadow-sm"
-          >
-            <div className="mb-6 flex items-center justify-between border-b border-gray-100 pb-5">
-              <div>
-                <h2 className="text-xl font-bold text-[#172E49]">
-                  {editando ? "Editar lançamento" : "Novo lançamento"}
-                </h2>
-
-                <p className="mt-1 text-sm text-gray-500">
-                  Preencha os dados financeiros do cliente.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={fecharFormulario}
-                className="flex items-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 transition hover:bg-[#F5F7FA]"
-              >
-                <X size={16} />
-                Voltar
-              </button>
             </div>
-
-            <label className="text-sm font-bold text-gray-700">Cliente</label>
-
-            <select
-              value={clienteId}
-              onChange={(e) => setClienteId(e.target.value)}
-              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
-              required
-            >
-              <option value="">Selecione o cliente</option>
-
-              {clientes.map((cliente) => (
-                <option key={cliente.id} value={cliente.id}>
-                  {nomeCliente(cliente)}
-                </option>
-              ))}
-            </select>
-
-            <label className="text-sm font-bold text-gray-700">
-              Descrição
-            </label>
-
-            <input
-              value={descricao}
-              onChange={(e) => setDescricao(e.target.value)}
-              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
-              placeholder="Ex: Honorários contábeis"
-              required
-            />
-
-            <label className="text-sm font-bold text-gray-700">
-              Documento
-            </label>
-
-            <input
-              value={documento}
-              onChange={(e) => setDocumento(e.target.value)}
-              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
-              placeholder="Ex: NF 001"
-            />
-
-            <label className="text-sm font-bold text-gray-700">Valor</label>
-
-            <input
-              value={valor}
-              onChange={(e) => setValor(e.target.value)}
-              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
-              placeholder="Ex: 2500.00"
-              required
-            />
-
-            <label className="text-sm font-bold text-gray-700">
-              Vencimento
-            </label>
-
-            <input
-              type="date"
-              value={vencimento}
-              onChange={(e) => setVencimento(e.target.value)}
-              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
-              required
-            />
-
-            <label className="text-sm font-bold text-gray-700">
-              Pagamento
-            </label>
-
-            <input
-              type="date"
-              value={pagamento}
-              onChange={(e) => setPagamento(e.target.value)}
-              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
-            />
-
-            <label className="text-sm font-bold text-gray-700">Status</label>
-
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              className="mb-6 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
-            >
-              <option value="RECEBIDO">Recebido</option>
-              <option value="A_RECEBER">A receber</option>
-              <option value="ATRASADO">Atrasado</option>
-              <option value="CANCELADO">Cancelado</option>
-            </select>
-
-            <button
-              type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#172E49] py-3 font-semibold text-white transition hover:bg-[#1F3F63]"
-            >
-              <Receipt size={18} />
-              {editando ? "Atualizar lançamento" : "Salvar lançamento"}
-            </button>
-          </form>
+          </div>
         )}
       </main>
-    </>
+    </div>
+  );
+}
+
+function CardFinanceiro({
+  titulo,
+  valor,
+  cor,
+}: {
+  titulo: string;
+  valor: string;
+  cor: 'green' | 'yellow' | 'red' | 'default';
+}) {
+  const estilos = {
+    green: 'border-green-100 bg-green-50 text-green-700',
+    yellow: 'border-yellow-100 bg-yellow-50 text-yellow-700',
+    red: 'border-red-100 bg-red-50 text-red-700',
+    default: 'border-gray-100 bg-white text-[#172E49]',
+  };
+
+  return (
+    <div
+      className={`rounded-3xl border p-6 shadow-sm ${estilos[cor]}`}
+    >
+      <p className="text-sm font-semibold">{titulo}</p>
+
+      <h3 className="mt-4 text-xl font-bold">{valor}</h3>
+    </div>
   );
 }

@@ -32,35 +32,56 @@ export async function criarDocumento(req: AuthRequest, res: Response) {
 
     const tipoDocumento = tipoDocumentoNormalizado(documento.tipo);
 
-    if (tipoDocumento === 'ENVIADO_PARA_CLIENTE' && documento.cliente) {
-      try {
-        await criarNotificacaoAutomatica({
-          tipo: TipoNotificacao.DOCUMENTO,
-          emailDestino: documento.cliente.email,
-          nomeDestino: documento.cliente.nome,
-          tituloEmail: `Novo documento disponível: ${documento.nome}`,
-          mensagem: `Um novo documento foi enviado para o cliente ${documento.cliente.nome}: ${documento.nome}.`,
-          usuarioId: req.usuario!.id
-        });
-      } catch (error) {
-        console.error('ERRO AO CRIAR NOTIFICAÇÃO DO DOCUMENTO:', error);
+    const usuarioLogado = await prisma.usuario.findUnique({
+      where: {
+        id: req.usuario!.id
       }
+    });
 
-      try {
-        await prisma.tarefa.create({
-          data: {
-            titulo: `Acompanhar documento enviado: ${documento.nome}`,
-            descricao: `Documento enviado para o cliente ${documento.cliente.nome}. Acompanhar recebimento e retorno, se necessário.`,
-            status: 'A_FAZER',
-            prioridade: 'MEDIA',
-            clienteId: documento.cliente.id,
-            responsavelId: req.usuario!.id,
-            criadoPorId: req.usuario!.id
-          }
-        });
-      } catch (error) {
-        console.error('ERRO AO CRIAR TAREFA DO DOCUMENTO:', error);
-      }
+    if (tipoDocumento === 'ENVIADO_PARA_CLIENTE' && documento.cliente) {
+      await criarNotificacaoAutomatica({
+        tipo: TipoNotificacao.DOCUMENTO,
+        emailDestino: documento.cliente.email,
+        nomeDestino: documento.cliente.nome,
+        tituloEmail: `Novo documento disponível: ${documento.nome}`,
+        mensagem: `Um novo documento foi enviado para o cliente ${documento.cliente.nome}: ${documento.nome}.`,
+        usuarioId: req.usuario!.id
+      });
+
+      await prisma.tarefa.create({
+        data: {
+          titulo: `Acompanhar documento enviado: ${documento.nome}`,
+          descricao: `Documento enviado para o cliente ${documento.cliente.nome}. Acompanhar recebimento e retorno, se necessário.`,
+          status: 'A_FAZER',
+          prioridade: 'MEDIA',
+          clienteId: documento.cliente.id,
+          responsavelId: req.usuario!.id,
+          criadoPorId: req.usuario!.id
+        }
+      });
+    }
+
+    if (tipoDocumento === 'INTERNO') {
+      await criarNotificacaoAutomatica({
+        tipo: TipoNotificacao.DOCUMENTO,
+        emailDestino: usuarioLogado?.email || null,
+        nomeDestino: usuarioLogado?.nome || 'Funcionário',
+        tituloEmail: `Documento interno cadastrado: ${documento.nome}`,
+        mensagem: `Um novo documento interno foi cadastrado no Trigger Contábil: ${documento.nome}.`,
+        usuarioId: req.usuario!.id
+      });
+
+      await prisma.tarefa.create({
+        data: {
+          titulo: `Analisar documento interno: ${documento.nome}`,
+          descricao: `Documento interno cadastrado no sistema. Verificar, classificar e dar andamento, se necessário.`,
+          status: 'A_FAZER',
+          prioridade: 'MEDIA',
+          clienteId: documento.cliente?.id || undefined,
+          responsavelId: req.usuario!.id,
+          criadoPorId: req.usuario!.id
+        }
+      });
     }
 
     return res.status(201).json(documento);

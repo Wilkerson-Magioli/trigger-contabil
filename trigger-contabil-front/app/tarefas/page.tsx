@@ -39,6 +39,9 @@ export default function TarefasPage() {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [funcionarios, setFuncionarios] = useState<Funcionario[]>([]);
   const [modalAberto, setModalAberto] = useState(false);
+  const [modalEdicaoAberto, setModalEdicaoAberto] = useState(false);
+  const [tarefaEditando, setTarefaEditando] = useState<Tarefa | null>(null);
+
   const [busca, setBusca] = useState('');
   const [filtroPrioridade, setFiltroPrioridade] = useState('');
 
@@ -47,6 +50,11 @@ export default function TarefasPage() {
     descricao: '',
     prioridade: 'MEDIA' as Prioridade,
     clienteId: '',
+    responsavelId: '',
+  });
+
+  const [edicaoTarefa, setEdicaoTarefa] = useState({
+    prioridade: 'MEDIA' as Prioridade,
     responsavelId: '',
   });
 
@@ -72,7 +80,7 @@ export default function TarefasPage() {
 
     if (!response.ok) {
       const erro = await response.json().catch(() => null);
-      throw new Error(erro?.message || 'Erro na API');
+      throw new Error(erro?.message || erro?.erro || 'Erro na API');
     }
 
     return response.json();
@@ -132,7 +140,8 @@ export default function TarefasPage() {
 
       const encontrouBusca =
         tarefa.titulo.toLowerCase().includes(texto) ||
-        nomeCliente(tarefa.cliente).toLowerCase().includes(texto);
+        nomeCliente(tarefa.cliente).toLowerCase().includes(texto) ||
+        String(tarefa.responsavel?.nome || '').toLowerCase().includes(texto);
 
       const encontrouPrioridade =
         !filtroPrioridade || tarefa.prioridade === filtroPrioridade;
@@ -198,6 +207,59 @@ export default function TarefasPage() {
     } catch (error) {
       console.error(error);
       alert('Erro ao atualizar tarefa.');
+      carregarDados();
+    }
+  }
+
+  function abrirEditarTarefa(tarefa: Tarefa) {
+    setTarefaEditando(tarefa);
+    setEdicaoTarefa({
+      prioridade: tarefa.prioridade || 'MEDIA',
+      responsavelId: tarefa.responsavel?.id ? String(tarefa.responsavel.id) : '',
+    });
+    setModalEdicaoAberto(true);
+  }
+
+  async function salvarEdicaoTarefa() {
+    if (!tarefaEditando) return;
+
+    try {
+      await apiRequest(`/tarefas/${tarefaEditando.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          prioridade: edicaoTarefa.prioridade,
+          responsavelId: edicaoTarefa.responsavelId
+            ? Number(edicaoTarefa.responsavelId)
+            : null,
+        }),
+      });
+
+      setModalEdicaoAberto(false);
+      setTarefaEditando(null);
+
+      await carregarDados();
+    } catch (error) {
+      console.error(error);
+      alert('Erro ao editar tarefa.');
+    }
+  }
+
+  async function excluirTarefa(id: number) {
+    const confirmar = window.confirm('Deseja realmente excluir esta tarefa?');
+
+    if (!confirmar) return;
+
+    try {
+      await apiRequest(`/tarefas/${id}`, {
+        method: 'DELETE',
+      });
+
+      setTarefas((tarefasAtuais) =>
+        tarefasAtuais.filter((tarefa) => tarefa.id !== id)
+      );
+    } catch (error) {
+      console.error(error);
+      alert('Erro ao excluir tarefa.');
       carregarDados();
     }
   }
@@ -360,7 +422,7 @@ export default function TarefasPage() {
             <input
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
-              placeholder="Buscar tarefa, cliente..."
+              placeholder="Buscar tarefa, cliente ou responsável..."
               className="w-[280px] rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none"
             />
 
@@ -408,7 +470,7 @@ export default function TarefasPage() {
                       key={tarefa.id}
                       draggable
                       onDragStart={(e) => onDragStart(e, tarefa.id)}
-                      className={`flex min-h-[265px] cursor-grab flex-col rounded-2xl border-l-4 ${coluna.faixa} bg-white p-4 shadow-sm transition hover:shadow-md`}
+                      className={`flex min-h-[300px] cursor-grab flex-col rounded-2xl border-l-4 ${coluna.faixa} bg-white p-4 shadow-sm transition hover:shadow-md`}
                     >
                       <div className="mb-3 flex items-start justify-between gap-3">
                         <h4 className="text-base font-bold text-[#172E49]">
@@ -444,6 +506,24 @@ export default function TarefasPage() {
                         <p className="text-sm font-semibold text-[#172E49]">
                           {tarefa.responsavel?.nome || 'Não definido'}
                         </p>
+                      </div>
+
+                      <div className="mt-4 flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => abrirEditarTarefa(tarefa)}
+                          className="flex-1 rounded-xl bg-[#172E49]/10 px-3 py-2 text-xs font-bold text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
+                        >
+                          Editar
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => excluirTarefa(tarefa.id)}
+                          className="flex-1 rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-600 hover:text-white"
+                        >
+                          Excluir
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -566,6 +646,108 @@ export default function TarefasPage() {
                   className="rounded-xl bg-[#172E49] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0f2238]"
                 >
                   Salvar tarefa
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {modalEdicaoAberto && tarefaEditando && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6">
+            <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl">
+              <div className="mb-5 flex items-center justify-between">
+                <div>
+                  <h2 className="text-xl font-bold text-[#172E49]">
+                    Editar tarefa
+                  </h2>
+
+                  <p className="text-sm text-gray-500">
+                    Altere prioridade e responsável da tarefa.
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => {
+                    setModalEdicaoAberto(false);
+                    setTarefaEditando(null);
+                  }}
+                  className="rounded-lg px-3 py-2 text-gray-500 hover:bg-gray-100"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="mb-5 rounded-xl bg-[#F5F7FA] p-4">
+                <p className="text-xs font-semibold text-gray-500">Tarefa</p>
+                <p className="mt-1 font-bold text-[#172E49]">
+                  {tarefaEditando.titulo}
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="mb-2 block text-sm font-bold text-gray-700">
+                    Prioridade
+                  </label>
+
+                  <select
+                    value={edicaoTarefa.prioridade}
+                    onChange={(e) =>
+                      setEdicaoTarefa({
+                        ...edicaoTarefa,
+                        prioridade: e.target.value as Prioridade,
+                      })
+                    }
+                    className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#172E49]"
+                  >
+                    <option value="BAIXA">Baixa</option>
+                    <option value="MEDIA">Média</option>
+                    <option value="ALTA">Alta</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-bold text-gray-700">
+                    Responsável
+                  </label>
+
+                  <select
+                    value={edicaoTarefa.responsavelId}
+                    onChange={(e) =>
+                      setEdicaoTarefa({
+                        ...edicaoTarefa,
+                        responsavelId: e.target.value,
+                      })
+                    }
+                    className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#172E49]"
+                  >
+                    <option value="">Sem responsável</option>
+
+                    {funcionarios.map((funcionario) => (
+                      <option key={funcionario.id} value={funcionario.id}>
+                        {funcionario.nome}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="mt-6 flex justify-end gap-3">
+                <button
+                  onClick={() => {
+                    setModalEdicaoAberto(false);
+                    setTarefaEditando(null);
+                  }}
+                  className="rounded-xl border border-gray-300 px-5 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-100"
+                >
+                  Cancelar
+                </button>
+
+                <button
+                  onClick={salvarEdicaoTarefa}
+                  className="rounded-xl bg-[#172E49] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0f2238]"
+                >
+                  Salvar alterações
                 </button>
               </div>
             </div>

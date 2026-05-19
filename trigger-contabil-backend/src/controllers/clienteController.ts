@@ -95,9 +95,15 @@ function normalizarDadosCnpj(dados: any) {
 
 export async function consultarDadosCnpj(req: Request, res: Response) {
   try {
-    const { cnpj } = req.params;
+    const cnpjParam = req.params.cnpj;
 
-    const cnpjLimpo = limparCnpj(cnpj);
+    if (!cnpjParam || Array.isArray(cnpjParam)) {
+      return res.status(400).json({
+        erro: 'CNPJ inválido.'
+      });
+    }
+
+    const cnpjLimpo = limparCnpj(cnpjParam);
 
     if (!cnpjLimpo || cnpjLimpo.length !== 14) {
       return res.status(400).json({

@@ -5,7 +5,6 @@ import express from 'express';
 import path from 'path';
 
 import app from './app';
-
 import usuarioRoutes from './routes/usuarioRoutes';
 
 const PORT = process.env.PORT || 3000;

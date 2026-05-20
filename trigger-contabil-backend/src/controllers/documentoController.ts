@@ -13,24 +13,41 @@ export async function criarDocumento(req: AuthRequest, res: Response) {
   try {
     const file = req.file;
 
+    const clienteId = Number(req.body.clienteId);
+
+    if (!clienteId || Number.isNaN(clienteId)) {
+      return res.status(400).json({
+        erro: 'Cliente é obrigatório para cadastrar documento.'
+      });
+    }
+
+    const cliente = await prisma.cliente.findUnique({
+      where: {
+        id: clienteId
+      }
+    });
+
+    if (!cliente) {
+      return res.status(404).json({
+        erro: 'Cliente não encontrado.'
+      });
+    }
+
+    const tipoDocumento = tipoDocumentoNormalizado(
+      req.body.tipo || 'INTERNO'
+    );
+
     const documento = await prisma.documento.create({
       data: {
-        nome: req.body.nome || file?.originalname,
-        descricao: req.body.descricao,
-        caminho: file?.path,
-        tipo: req.body.tipo || 'INTERNO',
+        nome: req.body.nome || file?.originalname || 'Documento sem nome',
+        arquivo: file?.path || file?.filename || '',
         status: req.body.status || 'PENDENTE',
-        vencimento: req.body.vencimento
-          ? new Date(req.body.vencimento)
-          : undefined,
-        clienteId: req.body.clienteId ? Number(req.body.clienteId) : undefined
+        clienteId: cliente.id
       },
       include: {
         cliente: true
       }
     });
-
-    const tipoDocumento = tipoDocumentoNormalizado(documento.tipo);
 
     const usuarioLogado = await prisma.usuario.findUnique({
       where: {
@@ -38,23 +55,23 @@ export async function criarDocumento(req: AuthRequest, res: Response) {
       }
     });
 
-    if (tipoDocumento === 'ENVIADO_PARA_CLIENTE' && documento.cliente) {
+    if (tipoDocumento === 'ENVIADO_PARA_CLIENTE') {
       await criarNotificacaoAutomatica({
         tipo: TipoNotificacao.DOCUMENTO,
-        emailDestino: documento.cliente.email,
-        nomeDestino: documento.cliente.nome,
+        emailDestino: cliente.email,
+        nomeDestino: cliente.nome,
         tituloEmail: `Novo documento disponível: ${documento.nome}`,
-        mensagem: `Um novo documento foi enviado para o cliente ${documento.cliente.nome}: ${documento.nome}.`,
+        mensagem: `Um novo documento foi enviado para o cliente ${cliente.nome}: ${documento.nome}.`,
         usuarioId: req.usuario!.id
       });
 
       await prisma.tarefa.create({
         data: {
           titulo: `Acompanhar documento enviado: ${documento.nome}`,
-          descricao: `Documento enviado para o cliente ${documento.cliente.nome}. Acompanhar recebimento e retorno, se necessário.`,
+          descricao: `Documento enviado para o cliente ${cliente.nome}. Acompanhar recebimento e retorno, se necessário.`,
           status: 'A_FAZER',
           prioridade: 'MEDIA',
-          clienteId: documento.cliente.id,
+          clienteId: cliente.id,
           responsavelId: req.usuario!.id,
           criadoPorId: req.usuario!.id
         }
@@ -74,10 +91,11 @@ export async function criarDocumento(req: AuthRequest, res: Response) {
       await prisma.tarefa.create({
         data: {
           titulo: `Analisar documento interno: ${documento.nome}`,
-          descricao: `Documento interno cadastrado no sistema. Verificar, classificar e dar andamento, se necessário.`,
+          descricao:
+            'Documento interno cadastrado no sistema. Verificar, classificar e dar andamento, se necessário.',
           status: 'A_FAZER',
           prioridade: 'MEDIA',
-          clienteId: documento.cliente?.id || undefined,
+          clienteId: cliente.id,
           responsavelId: req.usuario!.id,
           criadoPorId: req.usuario!.id
         }
@@ -119,17 +137,24 @@ export async function atualizarDocumento(req: AuthRequest, res: Response) {
   try {
     const id = Number(req.params.id);
 
+    if (!id || Number.isNaN(id)) {
+      return res.status(400).json({
+        erro: 'ID do documento inválido.'
+      });
+    }
+
+    const clienteId = req.body.clienteId
+      ? Number(req.body.clienteId)
+      : undefined;
+
     const documento = await prisma.documento.update({
-      where: { id },
+      where: {
+        id
+      },
       data: {
         nome: req.body.nome,
-        descricao: req.body.descricao,
-        tipo: req.body.tipo,
         status: req.body.status,
-        vencimento: req.body.vencimento
-          ? new Date(req.body.vencimento)
-          : undefined,
-        clienteId: req.body.clienteId ? Number(req.body.clienteId) : undefined
+        clienteId
       },
       include: {
         cliente: true
@@ -149,8 +174,16 @@ export async function excluirDocumento(req: AuthRequest, res: Response) {
   try {
     const id = Number(req.params.id);
 
+    if (!id || Number.isNaN(id)) {
+      return res.status(400).json({
+        erro: 'ID do documento inválido.'
+      });
+    }
+
     await prisma.documento.delete({
-      where: { id }
+      where: {
+        id
+      }
     });
 
     return res.json({

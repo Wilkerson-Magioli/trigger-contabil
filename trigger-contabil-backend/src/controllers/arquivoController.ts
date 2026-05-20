@@ -20,9 +20,13 @@ export async function importarArquivo(req: AuthRequest, res: Response) {
         tipo: 'OUTROS',
         status: 'CONCLUIDO',
         origem: 'IMPORTACAO',
-        clienteId: req.body.clienteId ? Number(req.body.clienteId) : undefined
+        clienteId: req.body.clienteId
+          ? Number(req.body.clienteId)
+          : undefined
       },
-      include: { cliente: true }
+      include: {
+        cliente: true
+      }
     });
 
     return res.status(201).json(importacao);
@@ -39,8 +43,12 @@ export async function importarArquivo(req: AuthRequest, res: Response) {
 export async function listarImportacoes(req: AuthRequest, res: Response) {
   try {
     const importacoes = await prisma.importacao.findMany({
-      include: { cliente: true },
-      orderBy: { criadoEm: 'desc' }
+      include: {
+        cliente: true
+      },
+      orderBy: {
+        criadoEm: 'desc'
+      }
     });
 
     return res.json(importacoes);
@@ -52,7 +60,10 @@ export async function listarImportacoes(req: AuthRequest, res: Response) {
   }
 }
 
-export async function enviarArquivoParaCliente(req: AuthRequest, res: Response) {
+export async function enviarArquivoParaCliente(
+  req: AuthRequest,
+  res: Response
+) {
   try {
     const file = req.file;
 
@@ -71,7 +82,9 @@ export async function enviarArquivoParaCliente(req: AuthRequest, res: Response) 
     }
 
     const cliente = await prisma.cliente.findUnique({
-      where: { id: Number(req.body.clienteId) }
+      where: {
+        id: Number(req.body.clienteId)
+      }
     });
 
     if (!cliente) {
@@ -81,9 +94,7 @@ export async function enviarArquivoParaCliente(req: AuthRequest, res: Response) 
     const documento = await prisma.documento.create({
       data: {
         nome: req.body.nome || file.originalname,
-        descricao: req.body.descricao || 'Arquivo enviado pelo escritório.',
-        caminho: file.path,
-        tipo: 'ENVIADO_PARA_CLIENTE',
+        arquivo: file.path,
         status: 'PENDENTE',
         clienteId: cliente.id
       }
@@ -98,7 +109,9 @@ export async function enviarArquivoParaCliente(req: AuthRequest, res: Response) 
         origem: 'EXPORTACAO',
         clienteId: cliente.id
       },
-      include: { cliente: true }
+      include: {
+        cliente: true
+      }
     });
 
     await criarNotificacaoAutomatica({
@@ -140,10 +153,14 @@ export async function enviarArquivoParaCliente(req: AuthRequest, res: Response) 
 export async function excluirImportacao(req: AuthRequest, res: Response) {
   try {
     await prisma.importacao.delete({
-      where: { id: Number(req.params.id) }
+      where: {
+        id: Number(req.params.id)
+      }
     });
 
-    return res.json({ mensagem: 'Registro excluído com sucesso.' });
+    return res.json({
+      mensagem: 'Registro excluído com sucesso.'
+    });
   } catch (error) {
     return res.status(400).json({
       erro: 'Erro ao excluir registro.',

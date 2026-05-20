@@ -225,3 +225,4 @@ model Importacao {
 
   cliente      Cliente? @relation(fields: [clienteId], references: [id])
 }
+

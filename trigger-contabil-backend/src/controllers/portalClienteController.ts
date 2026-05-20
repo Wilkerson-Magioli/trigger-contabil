@@ -31,7 +31,9 @@ export async function dashboardCliente(req: AuthRequest, res: Response) {
     const cliente = await buscarClienteLogado(req.usuario!.id);
 
     if (!cliente) {
-      return res.status(404).json({ erro: 'Cliente não encontrado.' });
+      return res.status(404).json({
+        erro: 'Cliente não encontrado.'
+      });
     }
 
     const pendencias = await prisma.documento.findMany({
@@ -77,7 +79,8 @@ export async function dashboardCliente(req: AuthRequest, res: Response) {
     });
   } catch (error) {
     return res.status(500).json({
-      erro: 'Erro ao carregar dashboard.'
+      erro: 'Erro ao carregar dashboard.',
+      detalhes: error instanceof Error ? error.message : error
     });
   }
 }
@@ -87,7 +90,9 @@ export async function listarDocumentosCliente(req: AuthRequest, res: Response) {
     const cliente = await buscarClienteLogado(req.usuario!.id);
 
     if (!cliente) {
-      return res.status(404).json({ erro: 'Cliente não encontrado.' });
+      return res.status(404).json({
+        erro: 'Cliente não encontrado.'
+      });
     }
 
     const documentos = await prisma.documento.findMany({
@@ -105,7 +110,8 @@ export async function listarDocumentosCliente(req: AuthRequest, res: Response) {
     });
   } catch (error) {
     return res.status(500).json({
-      erro: 'Erro ao listar documentos.'
+      erro: 'Erro ao listar documentos.',
+      detalhes: error instanceof Error ? error.message : error
     });
   }
 }
@@ -118,20 +124,23 @@ export async function enviarDocumentoAoEscritorio(
     const cliente = await buscarClienteLogado(req.usuario!.id);
 
     if (!cliente) {
-      return res.status(404).json({ erro: 'Cliente não encontrado.' });
+      return res.status(404).json({
+        erro: 'Cliente não encontrado.'
+      });
     }
 
     if (!req.file) {
-      return res.status(400).json({ erro: 'Arquivo não enviado.' });
+      return res.status(400).json({
+        erro: 'Arquivo não enviado.'
+      });
     }
 
     const arquivo = req.file;
 
     const documento = await prisma.documento.create({
       data: {
-        nome: req.body.nome || arquivo.originalname,
-        caminho: arquivo.path || arquivo.filename,
-        tipo: 'ENVIADO_PELO_CLIENTE',
+        nome: req.body.nome || arquivo.originalname || 'Documento sem nome',
+        arquivo: arquivo.path || arquivo.filename || '',
         status: 'ENVIADO',
         clienteId: cliente.id
       }
@@ -201,7 +210,9 @@ export async function excluirDocumentoCliente(req: AuthRequest, res: Response) {
     const cliente = await buscarClienteLogado(req.usuario!.id);
 
     if (!cliente) {
-      return res.status(404).json({ erro: 'Cliente não encontrado.' });
+      return res.status(404).json({
+        erro: 'Cliente não encontrado.'
+      });
     }
 
     const documento = await prisma.documento.findFirst({
@@ -212,7 +223,9 @@ export async function excluirDocumentoCliente(req: AuthRequest, res: Response) {
     });
 
     if (!documento) {
-      return res.status(404).json({ erro: 'Documento não encontrado.' });
+      return res.status(404).json({
+        erro: 'Documento não encontrado.'
+      });
     }
 
     await prisma.documento.delete({
@@ -226,7 +239,8 @@ export async function excluirDocumentoCliente(req: AuthRequest, res: Response) {
     });
   } catch (error) {
     return res.status(500).json({
-      erro: 'Erro ao excluir documento.'
+      erro: 'Erro ao excluir documento.',
+      detalhes: error instanceof Error ? error.message : error
     });
   }
 }
@@ -239,7 +253,9 @@ export async function listarNotificacoesCliente(
     const cliente = await buscarClienteLogado(req.usuario!.id);
 
     if (!cliente) {
-      return res.status(404).json({ erro: 'Cliente não encontrado.' });
+      return res.status(404).json({
+        erro: 'Cliente não encontrado.'
+      });
     }
 
     const notificacoes = await prisma.notificacao.findMany({
@@ -260,7 +276,8 @@ export async function listarNotificacoesCliente(
     });
   } catch (error) {
     return res.status(500).json({
-      erro: 'Erro ao listar notificações.'
+      erro: 'Erro ao listar notificações.',
+      detalhes: error instanceof Error ? error.message : error
     });
   }
 }
@@ -273,7 +290,9 @@ export async function listarComunicadosCliente(
     const cliente = await buscarClienteLogado(req.usuario!.id);
 
     if (!cliente) {
-      return res.status(404).json({ erro: 'Cliente não encontrado.' });
+      return res.status(404).json({
+        erro: 'Cliente não encontrado.'
+      });
     }
 
     const comunicados = await prisma.comunicado.findMany({
@@ -302,7 +321,9 @@ export async function perfilCliente(req: AuthRequest, res: Response) {
     const cliente = await buscarClienteLogado(req.usuario!.id);
 
     if (!cliente) {
-      return res.status(404).json({ erro: 'Cliente não encontrado.' });
+      return res.status(404).json({
+        erro: 'Cliente não encontrado.'
+      });
     }
 
     return res.json({
@@ -324,7 +345,9 @@ export async function atualizarPerfilCliente(
     const cliente = await buscarClienteLogado(req.usuario!.id);
 
     if (!cliente) {
-      return res.status(404).json({ erro: 'Cliente não encontrado.' });
+      return res.status(404).json({
+        erro: 'Cliente não encontrado.'
+      });
     }
 
     const clienteAtualizado = await prisma.cliente.update({

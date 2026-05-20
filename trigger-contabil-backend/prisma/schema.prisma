@@ -4,6 +4,7 @@ generator client {
 
 datasource db {
   provider = "mysql"
+  url      = env("DATABASE_URL")
 }
 
 enum TipoAcesso {
@@ -224,4 +225,3 @@ model Importacao {
 
   cliente      Cliente? @relation(fields: [clienteId], references: [id])
 }
-

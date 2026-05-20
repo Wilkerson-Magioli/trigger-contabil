@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
+
+import { Sidebar } from '../../components/Sidebar';
 
 type StatusTarefa = 'A_FAZER' | 'EM_ANDAMENTO' | 'CONCLUIDO';
 type Prioridade = 'BAIXA' | 'MEDIA' | 'ALTA';
@@ -33,8 +33,6 @@ type Tarefa = {
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
 export default function TarefasPage() {
-  const router = useRouter();
-
   const [tarefas, setTarefas] = useState<Tarefa[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [funcionarios, setFuncionarios] = useState<Funcionario[]>([]);
@@ -57,12 +55,6 @@ export default function TarefasPage() {
     prioridade: 'MEDIA' as Prioridade,
     responsavelId: '',
   });
-
-  function sair() {
-    localStorage.removeItem('token');
-    localStorage.removeItem('usuario');
-    router.push('/login');
-  }
 
   function getToken() {
     return localStorage.getItem('token');
@@ -126,11 +118,7 @@ export default function TarefasPage() {
 
   function prioridadeClass(prioridade: Prioridade) {
     if (prioridade === 'ALTA') return 'bg-red-100 text-red-700 border-red-200';
-
-    if (prioridade === 'MEDIA') {
-      return 'bg-yellow-100 text-yellow-700 border-yellow-200';
-    }
-
+    if (prioridade === 'MEDIA') return 'bg-yellow-100 text-yellow-700 border-yellow-200';
     return 'bg-green-100 text-green-700 border-green-200';
   }
 
@@ -176,7 +164,6 @@ export default function TarefasPage() {
       });
 
       setModalAberto(false);
-
       setNovaTarefa({
         titulo: '',
         descricao: '',
@@ -283,17 +270,6 @@ export default function TarefasPage() {
   const emAndamento = tarefas.filter((t) => t.status === 'EM_ANDAMENTO').length;
   const concluidas = tarefas.filter((t) => t.status === 'CONCLUIDO').length;
 
-  const menu = [
-    { nome: 'Dashboard', href: '/dashboard' },
-    { nome: 'Clientes', href: '/clientes' },
-    { nome: 'Tarefas', href: '/tarefas' },
-    { nome: 'Documentos', href: '/documentos' },
-    { nome: 'Financeiro', href: '/financeiro' },
-    { nome: 'Notificações', href: '/notificacoes' },
-    { nome: 'Comunicados', href: '/comunicados' },
-    { nome: 'Arquivos', href: '/arquivos' },
-  ];
-
   const colunas = [
     {
       titulo: 'A fazer',
@@ -323,47 +299,7 @@ export default function TarefasPage() {
 
   return (
     <div className="min-h-screen bg-[#F5F7FA]">
-      <aside className="fixed left-0 top-0 z-40 h-screen w-[260px] bg-[#172E49] px-8 py-12 text-white">
-        <div className="mb-14">
-          <h1 className="text-4xl font-bold">
-            Trigger<span className="text-yellow-400">.</span>
-          </h1>
-
-          <p className="text-xs font-semibold">Contábil</p>
-        </div>
-
-        <nav className="space-y-4 text-sm">
-          {menu.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`block rounded-md px-3 py-2 transition ${
-                item.href === '/tarefas'
-                  ? 'bg-white/15 font-semibold'
-                  : 'hover:bg-white/10'
-              }`}
-            >
-              {item.nome}
-            </Link>
-          ))}
-        </nav>
-
-        <div className="absolute bottom-10 left-8 right-8 border-t border-white/20 pt-6 text-sm">
-          <p className="font-bold">Wilkerson</p>
-          <p>Administrador</p>
-          <p>Trigger Contábil</p>
-
-          <button
-            onClick={sair}
-            className="mt-5 block font-bold text-white hover:text-yellow-300"
-          >
-            Sair
-          </button>
-
-          <p className="mt-5 text-xs text-white/70">Trigger Contábil</p>
-          <p className="text-xs text-white/70">v1.0.0</p>
-        </div>
-      </aside>
+      <Sidebar />
 
       <main className="ml-[260px] min-h-screen p-8">
         <header className="mb-8">

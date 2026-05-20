@@ -7,7 +7,7 @@ import {
   buscarUsuario,
   TipoAcesso,
   UsuarioLogado,
-} from "../services/api";
+} from "../../../services/api";
 
 type UseAuthOptions = {
   perfilPermitido?: TipoAcesso;

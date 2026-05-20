@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Sidebar } from '../../components/Sidebar';
 
 type Cliente = {
   id: number;
@@ -195,60 +196,9 @@ export default function FinanceiroPage() {
     return 'bg-red-100 text-red-700';
   }
 
-  const menu = [
-    { nome: 'Dashboard', href: '/dashboard' },
-    { nome: 'Clientes', href: '/clientes' },
-    { nome: 'Tarefas', href: '/tarefas' },
-    { nome: 'Documentos', href: '/documentos' },
-    { nome: 'Financeiro', href: '/financeiro' },
-    { nome: 'Notificações', href: '/notificacoes' },
-    { nome: 'Comunicados', href: '/comunicados' },
-    { nome: 'Arquivos', href: '/arquivos' },
-  ];
-
   return (
     <div className="min-h-screen bg-[#F5F7FA]">
-      <aside className="fixed left-0 top-0 z-40 h-screen w-[260px] bg-[#172E49] px-8 py-12 text-white">
-        <div className="mb-14">
-          <h1 className="text-4xl font-bold">
-            Trigger<span className="text-yellow-400">.</span>
-          </h1>
-
-          <p className="text-xs font-semibold">Contábil</p>
-        </div>
-
-        <nav className="space-y-4 text-sm">
-          {menu.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`block rounded-md px-3 py-2 transition ${
-                item.href === '/financeiro'
-                  ? 'bg-white/15 font-semibold'
-                  : 'hover:bg-white/10'
-              }`}
-            >
-              {item.nome}
-            </Link>
-          ))}
-        </nav>
-
-        <div className="absolute bottom-10 left-8 right-8 border-t border-white/20 pt-6 text-sm">
-          <p className="font-bold">Wilkerson</p>
-          <p>Administrador</p>
-          <p>Trigger Contábil</p>
-
-          <button
-            onClick={sair}
-            className="mt-5 block font-bold text-white hover:text-yellow-300"
-          >
-            Sair
-          </button>
-
-          <p className="mt-5 text-xs text-white/70">Trigger Contábil</p>
-          <p className="text-xs text-white/70">v1.0.0</p>
-        </div>
-      </aside>
+      <Sidebar />
 
       <main className="ml-[260px] p-8">
         <header className="mb-10">
@@ -305,7 +255,7 @@ export default function FinanceiroPage() {
             </button>
           </div>
 
-          <div className="mb-6 flex items-center justify-between">
+          <div className="mb-6 flex items-center justify-between gap-4">
             <input
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
@@ -521,7 +471,10 @@ export default function FinanceiroPage() {
                     onChange={(e) =>
                       setNovoLancamento({
                         ...novoLancamento,
-                        status: e.target.value,
+                        status: e.target.value as
+                          | 'RECEBIDO'
+                          | 'A_RECEBER'
+                          | 'ATRASADO',
                       })
                     }
                     className="w-full rounded-2xl border border-gray-200 px-4 py-4 outline-none"

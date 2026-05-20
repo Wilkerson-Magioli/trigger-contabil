@@ -627,7 +627,7 @@ export default function DocumentosPage() {
                           cx="50%"
                           cy="50%"
                           outerRadius={95}
-                          label={(item) => `${item.nome}: ${item.valor}`}
+                          label={({ name, value }) => `${name}: ${value}`}
                         >
                           {dadosStatus.map((item) => (
                             <Cell key={item.nome} fill={item.cor} />

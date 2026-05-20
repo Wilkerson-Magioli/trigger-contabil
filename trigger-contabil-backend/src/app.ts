@@ -23,13 +23,11 @@ const allowedOrigins = [
 
 app.use(
   cors({
-    origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-
-      return callback(new Error('Origem não permitida pelo CORS'));
-    },
+    origin: [
+      'http://localhost:3000',
+      'http://localhost:3001',
+      'https://trigger-contabil-front.vercel.app'
+    ],
     credentials: true
   })
 );

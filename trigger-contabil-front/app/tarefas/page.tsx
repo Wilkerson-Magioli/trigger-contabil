@@ -79,29 +79,40 @@ export default function TarefasPage() {
   }
 
   async function carregarDados() {
+  try {
+    const tarefasData = await apiRequest('/tarefas/kanban');
+
+    let clientesData: Cliente[] = [];
+    let funcionariosData: Funcionario[] = [];
+
     try {
-      const [tarefasData, clientesData, funcionariosData] = await Promise.all([
-        apiRequest('/tarefas/kanban'),
-        apiRequest('/clientes'),
-        apiRequest('/usuarios/funcionarios'),
-      ]);
-
-      const tarefasNormalizadas = Array.isArray(tarefasData)
-        ? tarefasData
-        : [
-            ...(tarefasData.aFazer || []),
-            ...(tarefasData.emAndamento || []),
-            ...(tarefasData.concluido || []),
-            ...(tarefasData.concluidas || []),
-          ];
-
-      setTarefas(tarefasNormalizadas);
-      setClientes(clientesData);
-      setFuncionarios(funcionariosData);
+      clientesData = await apiRequest('/clientes');
     } catch (error) {
-      console.error(error);
+      console.error('Erro ao carregar clientes', error);
     }
+
+    try {
+      funcionariosData = await apiRequest('/usuarios/funcionarios');
+    } catch (error) {
+      console.error('Erro ao carregar funcionários', error);
+    }
+
+    const tarefasNormalizadas = Array.isArray(tarefasData)
+      ? tarefasData
+      : [
+          ...(tarefasData.aFazer || []),
+          ...(tarefasData.emAndamento || []),
+          ...(tarefasData.concluido || []),
+          ...(tarefasData.concluidas || []),
+        ];
+
+    setTarefas(tarefasNormalizadas);
+    setClientes(clientesData);
+    setFuncionarios(funcionariosData);
+  } catch (error) {
+    console.error('Erro ao carregar tarefas', error);
   }
+}
 
   useEffect(() => {
     carregarDados();

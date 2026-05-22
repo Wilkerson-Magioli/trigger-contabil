@@ -1,11 +1,41 @@
-'use client';
+"use client";
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from "react";
+import {
+  PieChart,
+  Pie,
+  Cell,
+  Tooltip,
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+} from "recharts";
 
-import { Sidebar } from '../../components/Sidebar';
+import {
+  CalendarDays,
+  CheckCircle2,
+  Edit3,
+  Eye,
+  FileText,
+  FolderOpen,
+  Plus,
+  Search,
+  Send,
+  Trash2,
+  UploadCloud,
+  X,
+} from "lucide-react";
 
-type StatusTarefa = 'A_FAZER' | 'EM_ANDAMENTO' | 'CONCLUIDO';
-type Prioridade = 'BAIXA' | 'MEDIA' | 'ALTA';
+import { toast } from "sonner";
+
+import { Sidebar } from "../../components/Sidebar";
+import { Header } from "../../components/Header";
+import { apiFetch } from "../../services/api";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 
 type Cliente = {
   id: number;
@@ -14,138 +44,55 @@ type Cliente = {
   nomeFantasia?: string;
 };
 
-type Funcionario = {
+type Documento = {
   id: number;
   nome: string;
-  email?: string;
+  caminho?: string | null;
+  arquivo?: string | null;
+  tipo?: string | null;
+  status: string;
+  vencimento?: string | null;
+  clienteId: number;
+  cliente?: Cliente | null;
 };
 
-type Tarefa = {
-  id: number;
-  titulo: string;
-  descricao?: string;
-  status: StatusTarefa;
-  prioridade: Prioridade;
-  cliente?: Cliente;
-  responsavel?: Funcionario;
-};
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
-
-export default function TarefasPage() {
-  const [tarefas, setTarefas] = useState<Tarefa[]>([]);
+export default function DocumentosPage() {
+  const [documentos, setDocumentos] = useState<Documento[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
-  const [funcionarios, setFuncionarios] = useState<Funcionario[]>([]);
-  const [modalAberto, setModalAberto] = useState(false);
-  const [modalEdicaoAberto, setModalEdicaoAberto] = useState(false);
-  const [tarefaEditando, setTarefaEditando] = useState<Tarefa | null>(null);
+  const [mostrarFormulario, setMostrarFormulario] = useState(false);
+  const [editando, setEditando] = useState<Documento | null>(null);
 
-  const [busca, setBusca] = useState('');
-  const [filtroPrioridade, setFiltroPrioridade] = useState('');
+  const [nome, setNome] = useState("");
+  const [clienteId, setClienteId] = useState("");
+  const [tipo, setTipo] = useState("ENVIADO_PARA_CLIENTE");
+  const [status, setStatus] = useState("PENDENTE");
+  const [vencimento, setVencimento] = useState("");
+  const [arquivo, setArquivo] = useState<File | null>(null);
 
-  const [novaTarefa, setNovaTarefa] = useState({
-    titulo: '',
-    descricao: '',
-    prioridade: 'MEDIA' as Prioridade,
-    clienteId: '',
-    responsavelId: '',
-  });
-
-  const [edicaoTarefa, setEdicaoTarefa] = useState({
-    prioridade: 'MEDIA' as Prioridade,
-    responsavelId: '',
-  });
-
-  function getToken() {
-    return localStorage.getItem('token');
-  }
-
-  async function apiRequest(endpoint: string, options: RequestInit = {}) {
-    const response = await fetch(`${API_URL}${endpoint}`, {
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${getToken()}`,
-        ...(options.headers || {}),
-      },
-    });
-
-    if (!response.ok) {
-      const erro = await response.json().catch(() => null);
-      throw new Error(erro?.message || erro?.erro || 'Erro na API');
-    }
-
-    return response.json();
-  }
-
-  function normalizarListaFuncionarios(data: unknown): Funcionario[] {
-    if (Array.isArray(data)) return data as Funcionario[];
-
-    if (data && typeof data === 'object') {
-      const objeto = data as {
-        funcionarios?: Funcionario[];
-        usuarios?: Funcionario[];
-        data?: Funcionario[];
-      };
-
-      return objeto.funcionarios || objeto.usuarios || objeto.data || [];
-    }
-
-    return [];
-  }
-
-  function funcionariosDasTarefas(lista: Tarefa[]) {
-    const mapa = new Map<number, Funcionario>();
-
-    lista.forEach((tarefa) => {
-      if (tarefa.responsavel?.id) {
-        mapa.set(tarefa.responsavel.id, tarefa.responsavel);
-      }
-    });
-
-    return Array.from(mapa.values());
-  }
+  const [busca, setBusca] = useState("");
+  const [carregando, setCarregando] = useState(true);
 
   async function carregarDados() {
     try {
-      const tarefasData = await apiRequest('/tarefas/kanban');
+      setCarregando(true);
 
-      const tarefasNormalizadas: Tarefa[] = Array.isArray(tarefasData)
-        ? tarefasData
-        : [
-            ...(tarefasData.aFazer || []),
-            ...(tarefasData.emAndamento || []),
-            ...(tarefasData.concluido || []),
-            ...(tarefasData.concluidas || []),
-          ];
-
-      setTarefas(tarefasNormalizadas);
-
-      try {
-        const clientesData = await apiRequest('/clientes');
-        setClientes(Array.isArray(clientesData) ? clientesData : []);
-      } catch (error) {
-        console.error('Erro ao carregar clientes', error);
-        setClientes([]);
-      }
-
-      try {
-        const funcionariosData = await apiRequest('/usuarios/funcionarios');
-        const funcionariosNormalizados =
-          normalizarListaFuncionarios(funcionariosData);
-
-        setFuncionarios(
-          funcionariosNormalizados.length > 0
-            ? funcionariosNormalizados
-            : funcionariosDasTarefas(tarefasNormalizadas)
-        );
-      } catch (error) {
-        console.error('Erro ao carregar funcionários', error);
-        setFuncionarios(funcionariosDasTarefas(tarefasNormalizadas));
-      }
+      const docs = await apiFetch("/documentos");
+      setDocumentos(Array.isArray(docs) ? docs : []);
     } catch (error) {
-      console.error('Erro ao carregar tarefas', error);
-      setTarefas([]);
+      console.error(error);
+      setDocumentos([]);
+      toast.error("Erro ao carregar documentos.");
+    }
+
+    try {
+      const listaClientes = await apiFetch("/clientes");
+      setClientes(Array.isArray(listaClientes) ? listaClientes : []);
+    } catch (error) {
+      console.error(error);
+      setClientes([]);
+      toast.error("Erro ao carregar clientes.");
+    } finally {
+      setCarregando(false);
     }
   }
 
@@ -153,609 +100,698 @@ export default function TarefasPage() {
     carregarDados();
   }, []);
 
-  function nomeCliente(cliente?: Cliente) {
-    return (
-      cliente?.nomeFantasia ||
-      cliente?.razaoSocial ||
-      cliente?.nome ||
-      'Não definido'
-    );
+  function contarPorStatus(statusAlvo: string) {
+    return documentos.filter(
+      (doc) => String(doc.status).toUpperCase() === statusAlvo
+    ).length;
   }
 
-  function prioridadeClass(prioridade: Prioridade) {
-    if (prioridade === 'ALTA') return 'bg-red-100 text-red-700 border-red-200';
-    if (prioridade === 'MEDIA') return 'bg-yellow-100 text-yellow-700 border-yellow-200';
-    return 'bg-green-100 text-green-700 border-green-200';
+  function contarPorTipo(tipoAlvo: string) {
+    return documentos.filter(
+      (doc) => String(doc.tipo || "INTERNO").toUpperCase() === tipoAlvo
+    ).length;
   }
 
-  const tarefasFiltradas = useMemo(() => {
-    return tarefas.filter((tarefa) => {
-      const texto = busca.toLowerCase();
+  const totalDocumentos = documentos.length;
+  const pendentes = contarPorStatus("PENDENTE");
+  const enviados = contarPorStatus("ENVIADO");
+  const atrasados = contarPorStatus("ATRASADO");
+  const analisados = contarPorStatus("ANALISADO");
+  const aprovados = contarPorStatus("APROVADO");
+  const recusados = contarPorStatus("RECUSADO");
 
-      const encontrouBusca =
-        tarefa.titulo.toLowerCase().includes(texto) ||
-        nomeCliente(tarefa.cliente).toLowerCase().includes(texto) ||
-        String(tarefa.responsavel?.nome || '').toLowerCase().includes(texto);
-
-      const encontrouPrioridade =
-        !filtroPrioridade || tarefa.prioridade === filtroPrioridade;
-
-      return encontrouBusca && encontrouPrioridade;
-    });
-  }, [tarefas, busca, filtroPrioridade]);
-
-  function tarefasPorStatus(status: StatusTarefa) {
-    return tarefasFiltradas.filter((tarefa) => tarefa.status === status);
-  }
-
-  async function criarTarefa() {
-    if (!novaTarefa.titulo.trim()) {
-      alert('Informe o título da tarefa.');
-      return;
-    }
-
-    try {
-      await apiRequest('/tarefas', {
-        method: 'POST',
-        body: JSON.stringify({
-          titulo: novaTarefa.titulo,
-          descricao: novaTarefa.descricao,
-          prioridade: novaTarefa.prioridade,
-          status: 'A_FAZER',
-          clienteId: novaTarefa.clienteId ? Number(novaTarefa.clienteId) : null,
-          responsavelId: novaTarefa.responsavelId
-            ? Number(novaTarefa.responsavelId)
-            : null,
-        }),
-      });
-
-      setModalAberto(false);
-      setNovaTarefa({
-        titulo: '',
-        descricao: '',
-        prioridade: 'MEDIA',
-        clienteId: '',
-        responsavelId: '',
-      });
-
-      await carregarDados();
-    } catch (error) {
-      console.error(error);
-      alert('Erro ao criar tarefa.');
-    }
-  }
-
-  async function atualizarStatus(id: number, status: StatusTarefa) {
-    try {
-      await apiRequest(`/tarefas/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify({ status }),
-      });
-
-      setTarefas((tarefasAtuais) =>
-        tarefasAtuais.map((tarefa) =>
-          tarefa.id === id ? { ...tarefa, status } : tarefa
-        )
-      );
-    } catch (error) {
-      console.error(error);
-      alert('Erro ao atualizar tarefa.');
-      carregarDados();
-    }
-  }
-
-  function abrirEditarTarefa(tarefa: Tarefa) {
-    setTarefaEditando(tarefa);
-    setEdicaoTarefa({
-      prioridade: tarefa.prioridade || 'MEDIA',
-      responsavelId: tarefa.responsavel?.id ? String(tarefa.responsavel.id) : '',
-    });
-    setModalEdicaoAberto(true);
-  }
-
-  async function salvarEdicaoTarefa() {
-    if (!tarefaEditando) return;
-
-    try {
-      await apiRequest(`/tarefas/${tarefaEditando.id}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          prioridade: edicaoTarefa.prioridade,
-          responsavelId: edicaoTarefa.responsavelId
-            ? Number(edicaoTarefa.responsavelId)
-            : null,
-        }),
-      });
-
-      setModalEdicaoAberto(false);
-      setTarefaEditando(null);
-
-      await carregarDados();
-    } catch (error) {
-      console.error(error);
-      alert('Erro ao editar tarefa.');
-    }
-  }
-
-  async function excluirTarefa(id: number) {
-    const confirmar = window.confirm('Deseja realmente excluir esta tarefa?');
-
-    if (!confirmar) return;
-
-    try {
-      await apiRequest(`/tarefas/${id}`, {
-        method: 'DELETE',
-      });
-
-      setTarefas((tarefasAtuais) =>
-        tarefasAtuais.filter((tarefa) => tarefa.id !== id)
-      );
-    } catch (error) {
-      console.error(error);
-      alert('Erro ao excluir tarefa.');
-      carregarDados();
-    }
-  }
-
-  function onDragStart(event: React.DragEvent<HTMLDivElement>, id: number) {
-    event.dataTransfer.setData('tarefaId', String(id));
-  }
-
-  function onDrop(event: React.DragEvent<HTMLDivElement>, status: StatusTarefa) {
-    event.preventDefault();
-
-    const id = Number(event.dataTransfer.getData('tarefaId'));
-
-    if (id) {
-      atualizarStatus(id, status);
-    }
-  }
-
-  const total = tarefas.length;
-  const aFazer = tarefas.filter((t) => t.status === 'A_FAZER').length;
-  const emAndamento = tarefas.filter((t) => t.status === 'EM_ANDAMENTO').length;
-  const concluidas = tarefas.filter((t) => t.status === 'CONCLUIDO').length;
-
-  const colunas = [
+  const cardsStatus = [
     {
-      titulo: 'A fazer',
-      subtitulo: 'Demandas pendentes',
-      status: 'A_FAZER' as StatusTarefa,
-      fundo: 'bg-red-50',
-      borda: 'border-red-100',
-      faixa: 'border-l-red-400',
+      titulo: "Total",
+      valor: totalDocumentos,
+      corTexto: "text-[#172E49]",
+      corFundo: "bg-white",
+      corBorda: "border-gray-100",
+      icone: <FileText size={22} />,
     },
     {
-      titulo: 'Em andamento',
-      subtitulo: 'Atividades em execução',
-      status: 'EM_ANDAMENTO' as StatusTarefa,
-      fundo: 'bg-yellow-50',
-      borda: 'border-yellow-100',
-      faixa: 'border-l-yellow-400',
+      titulo: "Pendentes",
+      valor: pendentes,
+      corTexto: "text-yellow-700",
+      corFundo: "bg-yellow-50",
+      corBorda: "border-yellow-100",
+      icone: <CalendarDays size={22} />,
     },
     {
-      titulo: 'Concluído',
-      subtitulo: 'Tarefas finalizadas',
-      status: 'CONCLUIDO' as StatusTarefa,
-      fundo: 'bg-green-50',
-      borda: 'border-green-100',
-      faixa: 'border-l-green-400',
+      titulo: "Enviados",
+      valor: enviados,
+      corTexto: "text-blue-700",
+      corFundo: "bg-blue-50",
+      corBorda: "border-blue-100",
+      icone: <Send size={22} />,
+    },
+    {
+      titulo: "Atrasados",
+      valor: atrasados,
+      corTexto: "text-red-700",
+      corFundo: "bg-red-50",
+      corBorda: "border-red-100",
+      icone: <FolderOpen size={22} />,
+    },
+    {
+      titulo: "Analisados",
+      valor: analisados,
+      corTexto: "text-purple-700",
+      corFundo: "bg-purple-50",
+      corBorda: "border-purple-100",
+      icone: <Eye size={22} />,
+    },
+    {
+      titulo: "Aprovados",
+      valor: aprovados,
+      corTexto: "text-green-700",
+      corFundo: "bg-green-50",
+      corBorda: "border-green-100",
+      icone: <CheckCircle2 size={22} />,
+    },
+    {
+      titulo: "Recusados",
+      valor: recusados,
+      corTexto: "text-rose-700",
+      corFundo: "bg-rose-50",
+      corBorda: "border-rose-100",
+      icone: <X size={22} />,
     },
   ];
 
+  const dadosStatus = [
+    { nome: "Pendente", valor: pendentes, cor: "#EAB308" },
+    { nome: "Enviado", valor: enviados, cor: "#2563EB" },
+    { nome: "Atrasado", valor: atrasados, cor: "#DC2626" },
+    { nome: "Analisado", valor: analisados, cor: "#7C3AED" },
+    { nome: "Aprovado", valor: aprovados, cor: "#16A34A" },
+    { nome: "Recusado", valor: recusados, cor: "#BE123C" },
+  ].filter((item) => item.valor > 0);
+
+  const dadosTipo = [
+    {
+      nome: "Para cliente",
+      valor: contarPorTipo("ENVIADO_PARA_CLIENTE"),
+      cor: "#172E49",
+    },
+    {
+      nome: "Pelo cliente",
+      valor: contarPorTipo("ENVIADO_PELO_CLIENTE"),
+      cor: "#1F3F63",
+    },
+    {
+      nome: "Interno",
+      valor: contarPorTipo("INTERNO"),
+      cor: "#6B7280",
+    },
+  ];
+
+  function nomeCliente(cliente?: Cliente | null, clienteId?: number) {
+    return (
+      cliente?.nome ||
+      cliente?.razaoSocial ||
+      cliente?.nomeFantasia ||
+      `Cliente ${clienteId || ""}`
+    );
+  }
+
+  function abrirNovoDocumento() {
+    setEditando(null);
+    setNome("");
+    setClienteId("");
+    setTipo("ENVIADO_PARA_CLIENTE");
+    setStatus("PENDENTE");
+    setVencimento("");
+    setArquivo(null);
+    setMostrarFormulario(true);
+  }
+
+  function abrirEditar(documento: Documento) {
+    setEditando(documento);
+    setNome(documento.nome || "");
+    setClienteId(String(documento.clienteId || ""));
+
+    const tipoAtual =
+      documento.tipo === "ENVIADO_PELO_CLIENTE"
+        ? "INTERNO"
+        : documento.tipo || "ENVIADO_PARA_CLIENTE";
+
+    setTipo(tipoAtual);
+    setStatus(documento.status || "PENDENTE");
+    setVencimento(
+      documento.vencimento ? documento.vencimento.substring(0, 10) : ""
+    );
+    setArquivo(null);
+    setMostrarFormulario(true);
+  }
+
+  function fecharFormulario() {
+    setMostrarFormulario(false);
+    setEditando(null);
+    setArquivo(null);
+  }
+
+  async function salvarDocumento(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    const toastId = toast.loading(
+      editando ? "Atualizando documento..." : "Enviando documento..."
+    );
+
+    try {
+      if (editando && !arquivo) {
+        await apiFetch(`/documentos/${editando.id}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            nome,
+            clienteId: Number(clienteId),
+            tipo,
+            status,
+            vencimento: vencimento || undefined,
+          }),
+        });
+      } else {
+        const token = localStorage.getItem("token");
+        const formData = new FormData();
+
+        formData.append("nome", nome);
+        formData.append("clienteId", clienteId);
+        formData.append("tipo", tipo);
+        formData.append("status", status);
+
+        if (vencimento) {
+          formData.append("vencimento", vencimento);
+        }
+
+        if (arquivo) {
+          formData.append("arquivo", arquivo);
+        }
+
+        const endpoint = editando
+          ? `${API_URL}/documentos/${editando.id}`
+          : `${API_URL}/documentos`;
+
+        const response = await fetch(endpoint, {
+          method: editando ? "PUT" : "POST",
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: formData,
+        });
+
+        const data = await response.json().catch(() => null);
+
+        if (!response.ok) {
+          throw new Error(data?.erro || "Erro ao salvar documento.");
+        }
+      }
+
+      toast.success(
+        editando
+          ? "Documento atualizado com sucesso."
+          : "Documento enviado com sucesso.",
+        { id: toastId }
+      );
+
+      setMostrarFormulario(false);
+      setEditando(null);
+      setNome("");
+      setClienteId("");
+      setTipo("ENVIADO_PARA_CLIENTE");
+      setStatus("PENDENTE");
+      setVencimento("");
+      setArquivo(null);
+
+      await carregarDados();
+    } catch (error) {
+      console.error(error);
+
+      toast.error(
+        editando ? "Erro ao atualizar documento." : "Erro ao enviar documento.",
+        { id: toastId }
+      );
+    }
+  }
+
+  async function excluirDocumento(id: number) {
+    const confirmou = window.confirm("Deseja excluir este documento?");
+
+    if (!confirmou) return;
+
+    try {
+      await apiFetch(`/documentos/${id}`, {
+        method: "DELETE",
+      });
+
+      toast.success("Documento excluído com sucesso.");
+      await carregarDados();
+    } catch (error) {
+      console.error(error);
+      toast.error("Erro ao excluir documento.");
+    }
+  }
+
+  function statusClasse(statusDocumento: string) {
+    const s = statusDocumento.toUpperCase();
+
+    if (s === "PENDENTE") return "bg-yellow-100 text-yellow-700";
+    if (s === "ENVIADO") return "bg-blue-100 text-blue-700";
+    if (s === "ATRASADO") return "bg-red-100 text-red-700";
+    if (s === "ANALISADO") return "bg-purple-100 text-purple-700";
+    if (s === "APROVADO") return "bg-green-100 text-green-700";
+    if (s === "RECUSADO") return "bg-rose-100 text-rose-700";
+
+    return "bg-[#172E49]/10 text-[#172E49]";
+  }
+
+  function formatarStatus(statusDocumento: string) {
+    return statusDocumento
+      .replaceAll("_", " ")
+      .toLowerCase()
+      .replace(/\b\w/g, (letra) => letra.toUpperCase());
+  }
+
+  function formatarTipo(tipoDocumento?: string | null) {
+    const t = String(tipoDocumento || "INTERNO").toUpperCase();
+
+    if (t === "ENVIADO_PARA_CLIENTE") return "Para cliente";
+    if (t === "ENVIADO_PELO_CLIENTE") return "Pelo cliente";
+    return "Interno";
+  }
+
+  function formatarData(data?: string | null) {
+    if (!data) return "-";
+
+    return data.substring(0, 10).split("-").reverse().join("/");
+  }
+
+  function linkArquivo(documento: Documento) {
+    const caminho = documento.caminho || documento.arquivo || "";
+
+    if (!caminho) return "#";
+
+    const caminhoNormalizado = caminho.replaceAll("\\", "/");
+
+    const arquivoFinal = caminhoNormalizado.includes("/uploads/")
+      ? caminhoNormalizado.split("/uploads/").pop()
+      : caminhoNormalizado.includes("uploads/")
+      ? caminhoNormalizado.split("uploads/").pop()
+      : caminhoNormalizado.split("/").pop();
+
+    if (!arquivoFinal) return "#";
+
+    return `${API_URL}/uploads/${arquivoFinal
+      .split("/")
+      .map((parte) => encodeURIComponent(parte))
+      .join("/")}`;
+  }
+
+  const documentosFiltrados = documentos.filter((doc) => {
+    const termo = busca.toLowerCase();
+
+    return (
+      doc.nome.toLowerCase().includes(termo) ||
+      nomeCliente(doc.cliente, doc.clienteId).toLowerCase().includes(termo) ||
+      formatarStatus(doc.status).toLowerCase().includes(termo) ||
+      formatarTipo(doc.tipo).toLowerCase().includes(termo)
+    );
+  });
+
   return (
-    <div className="min-h-screen bg-[#F5F7FA]">
+    <>
       <Sidebar />
 
-      <main className="ml-[260px] min-h-screen p-8">
-        <header className="mb-8">
-          <h1 className="text-3xl font-bold text-[#172E49]">Tarefas</h1>
+      <main className="ml-[260px] min-h-screen bg-[#F5F7FA] p-8 xl:p-12">
+        <Header
+          title="Documentos"
+          subtitle="Gestão de documentos dos clientes"
+        />
 
-          <p className="text-sm text-gray-600">
-            Acompanhamento de tarefas internas no modelo Kanban
-          </p>
-        </header>
-
-        <section className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-4">
-          <CardResumo
-            titulo="Total de tarefas"
-            valor={total}
-            descricao="Quantidade geral cadastrada"
-          />
-
-          <CardResumo
-            titulo="A fazer"
-            valor={aFazer}
-            descricao="Demandas ainda não iniciadas"
-          />
-
-          <CardResumo
-            titulo="Em andamento"
-            valor={emAndamento}
-            descricao="Tarefas em execução"
-          />
-
-          <CardResumo
-            titulo="Concluídas"
-            valor={concluidas}
-            descricao="Tarefas finalizadas"
-          />
-        </section>
-
-        <section className="mb-8 flex flex-col gap-5 rounded-2xl bg-white p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="text-lg font-bold text-[#172E49]">
-              Quadro de tarefas
-            </h2>
-
-            <p className="text-sm text-gray-500">
-              Arraste os cards entre as colunas para atualizar o andamento.
-            </p>
-          </div>
-
-          <button
-            onClick={() => setModalAberto(true)}
-            className="rounded-xl bg-[#172E49] px-6 py-3 text-sm font-semibold text-white hover:bg-[#0f2238]"
-          >
-            + Nova tarefa
-          </button>
-
-          <div className="flex gap-3">
-            <input
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              placeholder="Buscar tarefa, cliente ou responsável..."
-              className="w-[280px] rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none"
-            />
-
-            <select
-              value={filtroPrioridade}
-              onChange={(e) => setFiltroPrioridade(e.target.value)}
-              className="rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none"
+        <section className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-7">
+          {cardsStatus.map((card) => (
+            <div
+              key={card.titulo}
+              className={`rounded-2xl border ${card.corBorda} ${card.corFundo} p-5 shadow-sm`}
             >
-              <option value="">Todas as prioridades</option>
-              <option value="ALTA">Alta</option>
-              <option value="MEDIA">Média</option>
-              <option value="BAIXA">Baixa</option>
-            </select>
-          </div>
-        </section>
-
-        <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-          {colunas.map((coluna) => {
-            const lista = tarefasPorStatus(coluna.status);
-
-            return (
-              <div
-                key={coluna.status}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => onDrop(e, coluna.status)}
-                className={`rounded-2xl border ${coluna.borda} ${coluna.fundo} p-5`}
-              >
-                <div className="mb-4 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-xl font-bold text-[#172E49]">
-                      {coluna.titulo}
-                    </h3>
-
-                    <p className="text-xs text-gray-500">{coluna.subtitulo}</p>
-                  </div>
-
-                  <span className="rounded-full bg-white px-3 py-2 text-xs font-bold shadow">
-                    {lista.length}
-                  </span>
-                </div>
-
-                <div className="max-h-[520px] space-y-4 overflow-y-auto pr-2">
-                  {lista.map((tarefa) => (
-                    <div
-                      key={tarefa.id}
-                      draggable
-                      onDragStart={(e) => onDragStart(e, tarefa.id)}
-                      className={`flex min-h-[300px] cursor-grab flex-col rounded-2xl border-l-4 ${coluna.faixa} bg-white p-4 shadow-sm transition hover:shadow-md`}
-                    >
-                      <div className="mb-3 flex items-start justify-between gap-3">
-                        <h4 className="text-base font-bold text-[#172E49]">
-                          {tarefa.titulo}
-                        </h4>
-
-                        <span
-                          className={`rounded-full border px-3 py-1 text-[11px] font-bold ${prioridadeClass(
-                            tarefa.prioridade
-                          )}`}
-                        >
-                          {tarefa.prioridade}
-                        </span>
-                      </div>
-
-                      {tarefa.descricao && (
-                        <p className="mb-4 line-clamp-3 text-sm leading-relaxed text-gray-500">
-                          {tarefa.descricao}
-                        </p>
-                      )}
-
-                      <div className="mt-auto rounded-xl bg-gray-50 p-3">
-                        <p className="text-xs text-gray-400">Cliente</p>
-
-                        <p className="text-sm font-bold text-[#172E49]">
-                          {nomeCliente(tarefa.cliente)}
-                        </p>
-                      </div>
-
-                      <div className="mt-3 rounded-xl bg-gray-50 p-3">
-                        <p className="text-xs text-gray-400">Responsável</p>
-
-                        <p className="text-sm font-semibold text-[#172E49]">
-                          {tarefa.responsavel?.nome || 'Não definido'}
-                        </p>
-                      </div>
-
-                      <div className="mt-4 flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => abrirEditarTarefa(tarefa)}
-                          className="flex-1 rounded-xl bg-[#172E49]/10 px-3 py-2 text-xs font-bold text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
-                        >
-                          Editar
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => excluirTarefa(tarefa.id)}
-                          className="flex-1 rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-600 hover:text-white"
-                        >
-                          Excluir
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </section>
-
-        {modalAberto && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6">
-            <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl">
-              <div className="mb-5 flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-xl font-bold text-[#172E49]">
-                    Nova tarefa
-                  </h2>
-
-                  <p className="text-sm text-gray-500">
-                    Crie uma tarefa manualmente e defina cliente e responsável.
+                  <p className={`text-sm font-semibold ${card.corTexto}`}>
+                    {card.titulo}
                   </p>
+
+                  <h3 className={`mt-2 text-3xl font-bold ${card.corTexto}`}>
+                    {card.valor}
+                  </h3>
                 </div>
 
-                <button
-                  onClick={() => setModalAberto(false)}
-                  className="rounded-lg px-3 py-2 text-gray-500 hover:bg-gray-100"
+                <div
+                  className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-white ${card.corTexto} shadow-sm`}
                 >
-                  ✕
-                </button>
-              </div>
-
-              <div className="space-y-4">
-                <input
-                  value={novaTarefa.titulo}
-                  onChange={(e) =>
-                    setNovaTarefa({ ...novaTarefa, titulo: e.target.value })
-                  }
-                  placeholder="Título da tarefa"
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#172E49]"
-                />
-
-                <textarea
-                  value={novaTarefa.descricao}
-                  onChange={(e) =>
-                    setNovaTarefa({
-                      ...novaTarefa,
-                      descricao: e.target.value,
-                    })
-                  }
-                  placeholder="Descrição"
-                  className="min-h-[100px] w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#172E49]"
-                />
-
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                  <select
-                    value={novaTarefa.prioridade}
-                    onChange={(e) =>
-                      setNovaTarefa({
-                        ...novaTarefa,
-                        prioridade: e.target.value as Prioridade,
-                      })
-                    }
-                    className="rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none"
-                  >
-                    <option value="BAIXA">Baixa</option>
-                    <option value="MEDIA">Média</option>
-                    <option value="ALTA">Alta</option>
-                  </select>
-
-                  <select
-                    value={novaTarefa.clienteId}
-                    onChange={(e) =>
-                      setNovaTarefa({
-                        ...novaTarefa,
-                        clienteId: e.target.value,
-                      })
-                    }
-                    className="rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none"
-                  >
-                    <option value="">Cliente</option>
-
-                    {clientes.map((cliente) => (
-                      <option key={cliente.id} value={cliente.id}>
-                        {nomeCliente(cliente)}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    value={novaTarefa.responsavelId}
-                    onChange={(e) =>
-                      setNovaTarefa({
-                        ...novaTarefa,
-                        responsavelId: e.target.value,
-                      })
-                    }
-                    className="rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none"
-                  >
-                    <option value="">Responsável</option>
-
-                    {funcionarios.map((funcionario) => (
-                      <option key={funcionario.id} value={funcionario.id}>
-                        {funcionario.nome}
-                      </option>
-                    ))}
-                  </select>
+                  {card.icone}
                 </div>
-              </div>
-
-              <div className="mt-6 flex justify-end gap-3">
-                <button
-                  onClick={() => setModalAberto(false)}
-                  className="rounded-xl border border-gray-300 px-5 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-100"
-                >
-                  Cancelar
-                </button>
-
-                <button
-                  onClick={criarTarefa}
-                  className="rounded-xl bg-[#172E49] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0f2238]"
-                >
-                  Salvar tarefa
-                </button>
               </div>
             </div>
-          </div>
-        )}
+          ))}
+        </section>
 
-        {modalEdicaoAberto && tarefaEditando && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6">
-            <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl">
-              <div className="mb-5 flex items-center justify-between">
+        {!mostrarFormulario ? (
+          <>
+            <section className="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+              <div className="mb-6 flex flex-col gap-4 border-b border-gray-100 pb-5 xl:flex-row xl:items-center xl:justify-between">
                 <div>
                   <h2 className="text-xl font-bold text-[#172E49]">
-                    Editar tarefa
+                    Lista de documentos
                   </h2>
-
-                  <p className="text-sm text-gray-500">
-                    Altere prioridade e responsável da tarefa.
+                  <p className="mt-1 text-sm text-gray-500">
+                    Consulte, envie, edite e acompanhe os documentos dos
+                    clientes.
                   </p>
                 </div>
 
                 <button
-                  onClick={() => {
-                    setModalEdicaoAberto(false);
-                    setTarefaEditando(null);
-                  }}
-                  className="rounded-lg px-3 py-2 text-gray-500 hover:bg-gray-100"
+                  type="button"
+                  onClick={abrirNovoDocumento}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-[#172E49] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1F3F63]"
                 >
-                  ✕
+                  <Plus size={18} />
+                  Novo documento
                 </button>
               </div>
 
-              <div className="mb-5 rounded-xl bg-[#F5F7FA] p-4">
-                <p className="text-xs font-semibold text-gray-500">Tarefa</p>
-                <p className="mt-1 font-bold text-[#172E49]">
-                  {tarefaEditando.titulo}
+              <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div className="relative w-full md:max-w-md">
+                  <Search
+                    size={18}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
+
+                  <input
+                    value={busca}
+                    onChange={(e) => setBusca(e.target.value)}
+                    placeholder="Buscar por cliente, documento, status ou tipo..."
+                    className="h-11 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] pl-10 pr-4 text-sm outline-none transition focus:border-[#172E49]"
+                  />
+                </div>
+
+                <span className="rounded-full bg-[#172E49]/10 px-4 py-2 text-xs font-bold text-[#172E49]">
+                  {documentosFiltrados.length} resultado
+                  {documentosFiltrados.length === 1 ? "" : "s"}
+                </span>
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border border-gray-100">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-[#F5F7FA]">
+                    <tr className="text-gray-600">
+                      <th className="px-5 py-4">Cliente</th>
+                      <th className="px-5 py-4">Documento</th>
+                      <th className="px-5 py-4">Tipo</th>
+                      <th className="px-5 py-4 text-center">Status</th>
+                      <th className="px-5 py-4">Vencimento</th>
+                      <th className="px-5 py-4 text-center">Ações</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {carregando ? (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="px-5 py-10 text-center text-gray-500"
+                        >
+                          Carregando documentos...
+                        </td>
+                      </tr>
+                    ) : documentosFiltrados.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="px-5 py-10 text-center text-gray-500"
+                        >
+                          Nenhum documento encontrado.
+                        </td>
+                      </tr>
+                    ) : (
+                      documentosFiltrados.map((doc) => (
+                        <tr
+                          key={doc.id}
+                          className="border-t border-gray-100 transition hover:bg-[#F5F7FA]"
+                        >
+                          <td className="px-5 py-4 font-semibold text-gray-800">
+                            {nomeCliente(doc.cliente, doc.clienteId)}
+                          </td>
+
+                          <td className="px-5 py-4 text-gray-600">
+                            {doc.nome}
+                          </td>
+
+                          <td className="px-5 py-4 text-gray-600">
+                            {formatarTipo(doc.tipo)}
+                          </td>
+
+                          <td className="px-5 py-4 text-center">
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs font-bold ${statusClasse(
+                                doc.status
+                              )}`}
+                            >
+                              {formatarStatus(doc.status)}
+                            </span>
+                          </td>
+
+                          <td className="px-5 py-4 text-gray-600">
+                            {formatarData(doc.vencimento)}
+                          </td>
+
+                          <td className="px-5 py-4">
+                            <div className="flex justify-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => abrirEditar(doc)}
+                                className="flex items-center gap-1 rounded-lg bg-[#172E49]/10 px-3 py-2 text-xs font-bold text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
+                              >
+                                <Edit3 size={14} />
+                                Editar
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => excluirDocumento(doc.id)}
+                                className="flex items-center gap-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-600 hover:text-white"
+                              >
+                                <Trash2 size={14} />
+                                Excluir
+                              </button>
+
+                              <a
+                                href={linkArquivo(doc)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center gap-1 rounded-lg bg-green-50 px-3 py-2 text-xs font-bold text-green-700 transition hover:bg-green-600 hover:text-white"
+                              >
+                                <Eye size={14} />
+                                Abrir
+                              </a>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section className="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-2">
+              <div className="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+                <h2 className="mb-2 text-lg font-bold text-[#172E49]">
+                  Documentos por status
+                </h2>
+
+                <p className="mb-4 text-sm text-gray-500">
+                  Distribuição dos documentos cadastrados no sistema.
+                </p>
+
+                <div className="h-[300px]">
+                  {dadosStatus.length === 0 ? (
+                    <div className="flex h-full items-center justify-center text-sm text-gray-500">
+                      Nenhum dado disponível para o gráfico.
+                    </div>
+                  ) : (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={dadosStatus}
+                          dataKey="valor"
+                          nameKey="nome"
+                          cx="50%"
+                          cy="50%"
+                          outerRadius={95}
+                          label={({ name, value }) => `${name}: ${value}`}
+                        >
+                          {dadosStatus.map((item) => (
+                            <Cell key={item.nome} fill={item.cor} />
+                          ))}
+                        </Pie>
+
+                        <Tooltip />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+                <h2 className="mb-2 text-lg font-bold text-[#172E49]">
+                  Documentos por tipo
+                </h2>
+
+                <p className="mb-4 text-sm text-gray-500">
+                  Comparativo entre documentos internos, enviados e recebidos.
+                </p>
+
+                <div className="h-[300px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={dadosTipo}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="nome" />
+                      <YAxis allowDecimals={false} />
+                      <Tooltip />
+
+                      <Bar dataKey="valor" radius={[8, 8, 0, 0]}>
+                        {dadosTipo.map((item) => (
+                          <Cell key={item.nome} fill={item.cor} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </section>
+          </>
+        ) : (
+          <form
+            onSubmit={salvarDocumento}
+            className="mx-auto max-w-[820px] rounded-3xl border border-gray-100 bg-white p-6 shadow-sm"
+          >
+            <div className="mb-6 flex items-center justify-between border-b border-gray-100 pb-5">
+              <div>
+                <h2 className="text-xl font-bold text-[#172E49]">
+                  {editando ? "Editar documento" : "Novo documento"}
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Preencha os dados e envie o arquivo do documento.
                 </p>
               </div>
 
-              <div className="space-y-4">
-                <div>
-                  <label className="mb-2 block text-sm font-bold text-gray-700">
-                    Prioridade
-                  </label>
-
-                  <select
-                    value={edicaoTarefa.prioridade}
-                    onChange={(e) =>
-                      setEdicaoTarefa({
-                        ...edicaoTarefa,
-                        prioridade: e.target.value as Prioridade,
-                      })
-                    }
-                    className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#172E49]"
-                  >
-                    <option value="BAIXA">Baixa</option>
-                    <option value="MEDIA">Média</option>
-                    <option value="ALTA">Alta</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-bold text-gray-700">
-                    Responsável
-                  </label>
-
-                  <select
-                    value={edicaoTarefa.responsavelId}
-                    onChange={(e) =>
-                      setEdicaoTarefa({
-                        ...edicaoTarefa,
-                        responsavelId: e.target.value,
-                      })
-                    }
-                    className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#172E49]"
-                  >
-                    <option value="">Sem responsável</option>
-
-                    {funcionarios.map((funcionario) => (
-                      <option key={funcionario.id} value={funcionario.id}>
-                        {funcionario.nome}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="mt-6 flex justify-end gap-3">
-                <button
-                  onClick={() => {
-                    setModalEdicaoAberto(false);
-                    setTarefaEditando(null);
-                  }}
-                  className="rounded-xl border border-gray-300 px-5 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-100"
-                >
-                  Cancelar
-                </button>
-
-                <button
-                  onClick={salvarEdicaoTarefa}
-                  className="rounded-xl bg-[#172E49] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0f2238]"
-                >
-                  Salvar alterações
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={fecharFormulario}
+                className="flex items-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 transition hover:bg-[#F5F7FA]"
+              >
+                <X size={16} />
+                Voltar
+              </button>
             </div>
-          </div>
+
+            <label className="text-sm font-bold text-gray-700">Cliente</label>
+
+            <select
+              value={clienteId}
+              onChange={(e) => setClienteId(e.target.value)}
+              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
+              required
+            >
+              <option value="">Selecione o cliente</option>
+
+              {clientes.map((cliente) => (
+                <option key={cliente.id} value={cliente.id}>
+                  {nomeCliente(cliente)}
+                </option>
+              ))}
+            </select>
+
+            <label className="text-sm font-bold text-gray-700">
+              Nome do documento
+            </label>
+
+            <input
+              value={nome}
+              onChange={(e) => setNome(e.target.value)}
+              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
+              required
+            />
+
+            <label className="text-sm font-bold text-gray-700">Tipo</label>
+
+            <select
+              value={tipo}
+              onChange={(e) => setTipo(e.target.value)}
+              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
+            >
+              <option value="ENVIADO_PARA_CLIENTE">
+                Enviado para cliente
+              </option>
+
+              <option value="INTERNO">Interno</option>
+            </select>
+
+            <label className="text-sm font-bold text-gray-700">Status</label>
+
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
+            >
+              <option value="PENDENTE">Pendente</option>
+              <option value="ENVIADO">Enviado</option>
+              <option value="ATRASADO">Atrasado</option>
+              <option value="ANALISADO">Analisado</option>
+              <option value="APROVADO">Aprovado</option>
+              <option value="RECUSADO">Recusado</option>
+            </select>
+
+            <label className="text-sm font-bold text-gray-700">
+              Vencimento
+            </label>
+
+            <input
+              type="date"
+              value={vencimento}
+              onChange={(e) => setVencimento(e.target.value)}
+              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
+            />
+
+            <label className="text-sm font-bold text-gray-700">Arquivo</label>
+
+            <label className="mb-5 mt-2 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-[#F5F7FA] px-4 py-8 text-center transition hover:border-[#172E49] hover:bg-white">
+              <UploadCloud size={32} className="mb-3 text-[#172E49]" />
+
+              <span className="text-sm font-semibold text-gray-700">
+                {arquivo ? arquivo.name : "Clique para selecionar um arquivo"}
+              </span>
+
+              <span className="mt-1 text-xs text-gray-400">
+                PDF, imagem ou documento do cliente
+              </span>
+
+              <input
+                type="file"
+                onChange={(e) => setArquivo(e.target.files?.[0] || null)}
+                className="hidden"
+              />
+            </label>
+
+            <button
+              type="submit"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#172E49] py-3 font-semibold text-white transition hover:bg-[#1F3F63]"
+            >
+              {editando ? <CheckCircle2 size={18} /> : <Send size={18} />}
+              {editando ? "Atualizar documento" : "Enviar documento"}
+            </button>
+          </form>
         )}
       </main>
-    </div>
-  );
-}
-
-function CardResumo({
-  titulo,
-  valor,
-  descricao,
-}: {
-  titulo: string;
-  valor: number;
-  descricao: string;
-}) {
-  return (
-    <div className="rounded-2xl bg-white p-5 shadow-sm">
-      <p className="text-sm text-gray-500">{titulo}</p>
-
-      <h3 className="mt-2 text-3xl font-bold text-[#172E49]">{valor}</h3>
-
-      <p className="mt-3 text-xs text-gray-400">{descricao}</p>
-    </div>
+    </>
   );
 }

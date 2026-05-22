@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-
 import { Sidebar } from '../../components/Sidebar';
 
 type StatusTarefa = 'A_FAZER' | 'EM_ANDAMENTO' | 'CONCLUIDO';
@@ -36,12 +35,13 @@ export default function TarefasPage() {
   const [tarefas, setTarefas] = useState<Tarefa[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [funcionarios, setFuncionarios] = useState<Funcionario[]>([]);
-  const [modalAberto, setModalAberto] = useState(false);
-  const [modalEdicaoAberto, setModalEdicaoAberto] = useState(false);
-  const [tarefaEditando, setTarefaEditando] = useState<Tarefa | null>(null);
 
   const [busca, setBusca] = useState('');
   const [filtroPrioridade, setFiltroPrioridade] = useState('');
+
+  const [modalCriarAberto, setModalCriarAberto] = useState(false);
+  const [modalEdicaoAberto, setModalEdicaoAberto] = useState(false);
+  const [tarefaEditando, setTarefaEditando] = useState<Tarefa | null>(null);
 
   const [novaTarefa, setNovaTarefa] = useState({
     titulo: '',
@@ -79,40 +79,65 @@ export default function TarefasPage() {
   }
 
   async function carregarDados() {
-  try {
-    const tarefasData = await apiRequest('/tarefas/kanban');
-
-    let clientesData: Cliente[] = [];
-    let funcionariosData: Funcionario[] = [];
-
     try {
-      clientesData = await apiRequest('/clientes');
+      const tarefasData = await apiRequest('/tarefas/kanban');
+
+      const tarefasNormalizadas: Tarefa[] = Array.isArray(tarefasData)
+        ? tarefasData
+        : [
+            ...(tarefasData.aFazer || []),
+            ...(tarefasData.emAndamento || []),
+            ...(tarefasData.concluido || []),
+            ...(tarefasData.concluidas || []),
+          ];
+
+      let clientesData: Cliente[] = [];
+      let funcionariosData: Funcionario[] = [];
+
+      try {
+        const respostaClientes = await apiRequest('/clientes');
+
+        clientesData = Array.isArray(respostaClientes)
+          ? respostaClientes
+          : respostaClientes?.clientes || respostaClientes?.data || [];
+      } catch (error) {
+        console.error('Erro ao carregar clientes:', error);
+      }
+
+      try {
+        const respostaFuncionarios = await apiRequest('/usuarios/funcionarios');
+
+        funcionariosData = Array.isArray(respostaFuncionarios)
+          ? respostaFuncionarios
+          : respostaFuncionarios?.funcionarios ||
+            respostaFuncionarios?.usuarios ||
+            respostaFuncionarios?.data ||
+            [];
+      } catch (error) {
+        console.error('Erro ao carregar funcionários:', error);
+      }
+
+      const funcionariosDasTarefas = tarefasNormalizadas
+        .map((tarefa) => tarefa.responsavel)
+        .filter((responsavel): responsavel is Funcionario =>
+          Boolean(responsavel)
+        );
+
+      const funcionariosUnicos = [
+        ...funcionariosData,
+        ...funcionariosDasTarefas,
+      ].filter(
+        (funcionario, index, array) =>
+          array.findIndex((item) => item.id === funcionario.id) === index
+      );
+
+      setTarefas(tarefasNormalizadas);
+      setClientes(clientesData);
+      setFuncionarios(funcionariosUnicos);
     } catch (error) {
-      console.error('Erro ao carregar clientes', error);
+      console.error('Erro ao carregar tarefas:', error);
     }
-
-    try {
-      funcionariosData = await apiRequest('/usuarios/funcionarios');
-    } catch (error) {
-      console.error('Erro ao carregar funcionários', error);
-    }
-
-    const tarefasNormalizadas = Array.isArray(tarefasData)
-      ? tarefasData
-      : [
-          ...(tarefasData.aFazer || []),
-          ...(tarefasData.emAndamento || []),
-          ...(tarefasData.concluido || []),
-          ...(tarefasData.concluidas || []),
-        ];
-
-    setTarefas(tarefasNormalizadas);
-    setClientes(clientesData);
-    setFuncionarios(funcionariosData);
-  } catch (error) {
-    console.error('Erro ao carregar tarefas', error);
   }
-}
 
   useEffect(() => {
     carregarDados();
@@ -174,7 +199,8 @@ export default function TarefasPage() {
         }),
       });
 
-      setModalAberto(false);
+      setModalCriarAberto(false);
+
       setNovaTarefa({
         titulo: '',
         descricao: '',
@@ -204,17 +230,39 @@ export default function TarefasPage() {
       );
     } catch (error) {
       console.error(error);
-      alert('Erro ao atualizar tarefa.');
-      carregarDados();
+      await carregarDados();
+    }
+  }
+
+  async function excluirTarefa(id: number) {
+    const confirmar = window.confirm('Deseja excluir esta tarefa?');
+
+    if (!confirmar) return;
+
+    try {
+      await apiRequest(`/tarefas/${id}`, {
+        method: 'DELETE',
+      });
+
+      setTarefas((tarefasAtuais) =>
+        tarefasAtuais.filter((tarefa) => tarefa.id !== id)
+      );
+    } catch (error) {
+      console.error(error);
+      await carregarDados();
     }
   }
 
   function abrirEditarTarefa(tarefa: Tarefa) {
     setTarefaEditando(tarefa);
+
     setEdicaoTarefa({
       prioridade: tarefa.prioridade || 'MEDIA',
-      responsavelId: tarefa.responsavel?.id ? String(tarefa.responsavel.id) : '',
+      responsavelId: tarefa.responsavel?.id
+        ? String(tarefa.responsavel.id)
+        : '',
     });
+
     setModalEdicaoAberto(true);
   }
 
@@ -242,26 +290,6 @@ export default function TarefasPage() {
     }
   }
 
-  async function excluirTarefa(id: number) {
-    const confirmar = window.confirm('Deseja realmente excluir esta tarefa?');
-
-    if (!confirmar) return;
-
-    try {
-      await apiRequest(`/tarefas/${id}`, {
-        method: 'DELETE',
-      });
-
-      setTarefas((tarefasAtuais) =>
-        tarefasAtuais.filter((tarefa) => tarefa.id !== id)
-      );
-    } catch (error) {
-      console.error(error);
-      alert('Erro ao excluir tarefa.');
-      carregarDados();
-    }
-  }
-
   function onDragStart(event: React.DragEvent<HTMLDivElement>, id: number) {
     event.dataTransfer.setData('tarefaId', String(id));
   }
@@ -271,9 +299,7 @@ export default function TarefasPage() {
 
     const id = Number(event.dataTransfer.getData('tarefaId'));
 
-    if (id) {
-      atualizarStatus(id, status);
-    }
+    if (id) atualizarStatus(id, status);
   }
 
   const total = tarefas.length;
@@ -359,7 +385,8 @@ export default function TarefasPage() {
           </div>
 
           <button
-            onClick={() => setModalAberto(true)}
+            type="button"
+            onClick={() => setModalCriarAberto(true)}
             className="rounded-xl bg-[#172E49] px-6 py-3 text-sm font-semibold text-white hover:bg-[#0f2238]"
           >
             + Nova tarefa
@@ -417,15 +444,20 @@ export default function TarefasPage() {
                       key={tarefa.id}
                       draggable
                       onDragStart={(e) => onDragStart(e, tarefa.id)}
-                      className={`flex min-h-[300px] cursor-grab flex-col rounded-2xl border-l-4 ${coluna.faixa} bg-white p-4 shadow-sm transition hover:shadow-md`}
+                      className={`flex flex-none cursor-grab flex-col overflow-hidden rounded-2xl border-l-4 ${coluna.faixa} bg-white p-4 shadow-sm transition hover:shadow-md`}
+                      style={{
+                        height: 390,
+                        minHeight: 390,
+                        maxHeight: 390,
+                      }}
                     >
-                      <div className="mb-3 flex items-start justify-between gap-3">
-                        <h4 className="text-base font-bold text-[#172E49]">
+                      <div className="mb-3 flex h-[48px] items-start justify-between gap-3 overflow-hidden">
+                        <h4 className="line-clamp-2 text-base font-bold text-[#172E49]">
                           {tarefa.titulo}
                         </h4>
 
                         <span
-                          className={`rounded-full border px-3 py-1 text-[11px] font-bold ${prioridadeClass(
+                          className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold ${prioridadeClass(
                             tarefa.prioridade
                           )}`}
                         >
@@ -433,24 +465,22 @@ export default function TarefasPage() {
                         </span>
                       </div>
 
-                      {tarefa.descricao && (
-                        <p className="mb-4 line-clamp-3 text-sm leading-relaxed text-gray-500">
-                          {tarefa.descricao}
-                        </p>
-                      )}
+                      <p className="h-[88px] overflow-hidden text-sm leading-relaxed text-gray-500">
+                        {tarefa.descricao || ''}
+                      </p>
 
-                      <div className="mt-auto rounded-xl bg-gray-50 p-3">
+                      <div className="mt-4 h-[84px] overflow-hidden rounded-xl bg-gray-50 p-3">
                         <p className="text-xs text-gray-400">Cliente</p>
 
-                        <p className="text-sm font-bold text-[#172E49]">
+                        <p className="line-clamp-2 text-sm font-bold text-[#172E49]">
                           {nomeCliente(tarefa.cliente)}
                         </p>
                       </div>
 
-                      <div className="mt-3 rounded-xl bg-gray-50 p-3">
+                      <div className="mt-3 h-[70px] overflow-hidden rounded-xl bg-gray-50 p-3">
                         <p className="text-xs text-gray-400">Responsável</p>
 
-                        <p className="text-sm font-semibold text-[#172E49]">
+                        <p className="line-clamp-1 text-sm font-semibold text-[#172E49]">
                           {tarefa.responsavel?.nome || 'Não definido'}
                         </p>
                       </div>
@@ -480,7 +510,7 @@ export default function TarefasPage() {
           })}
         </section>
 
-        {modalAberto && (
+        {modalCriarAberto && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6">
             <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl">
               <div className="mb-5 flex items-center justify-between">
@@ -495,7 +525,7 @@ export default function TarefasPage() {
                 </div>
 
                 <button
-                  onClick={() => setModalAberto(false)}
+                  onClick={() => setModalCriarAberto(false)}
                   className="rounded-lg px-3 py-2 text-gray-500 hover:bg-gray-100"
                 >
                   ✕
@@ -506,7 +536,10 @@ export default function TarefasPage() {
                 <input
                   value={novaTarefa.titulo}
                   onChange={(e) =>
-                    setNovaTarefa({ ...novaTarefa, titulo: e.target.value })
+                    setNovaTarefa({
+                      ...novaTarefa,
+                      titulo: e.target.value,
+                    })
                   }
                   placeholder="Título da tarefa"
                   className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#172E49]"
@@ -582,7 +615,7 @@ export default function TarefasPage() {
 
               <div className="mt-6 flex justify-end gap-3">
                 <button
-                  onClick={() => setModalAberto(false)}
+                  onClick={() => setModalCriarAberto(false)}
                   className="rounded-xl border border-gray-300 px-5 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-100"
                 >
                   Cancelar
@@ -626,6 +659,7 @@ export default function TarefasPage() {
 
               <div className="mb-5 rounded-xl bg-[#F5F7FA] p-4">
                 <p className="text-xs font-semibold text-gray-500">Tarefa</p>
+
                 <p className="mt-1 font-bold text-[#172E49]">
                   {tarefaEditando.titulo}
                 </p>

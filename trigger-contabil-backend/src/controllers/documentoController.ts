@@ -6,13 +6,34 @@ import { AuthRequest } from '../middlewares/authMiddleware';
 import { criarNotificacaoAutomatica } from '../services/notificacaoAutomaticaService';
 
 function tipoDocumentoNormalizado(tipo?: string | null) {
-  return String(tipo || '').trim().toUpperCase();
+  const tipoRecebido = String(tipo || '').trim().toUpperCase();
+
+  if (tipoRecebido === 'ENVIADO_PARA_CLIENTE') {
+    return 'ENVIADO_PARA_CLIENTE';
+  }
+
+  if (tipoRecebido === 'ENVIADO_PELO_CLIENTE') {
+    return 'ENVIADO_PELO_CLIENTE';
+  }
+
+  return 'INTERNO';
+}
+
+function dataOpcional(data?: string | null) {
+  if (!data) return undefined;
+
+  const dataConvertida = new Date(data);
+
+  if (Number.isNaN(dataConvertida.getTime())) {
+    return undefined;
+  }
+
+  return dataConvertida;
 }
 
 export async function criarDocumento(req: AuthRequest, res: Response) {
   try {
     const file = req.file;
-
     const clienteId = Number(req.body.clienteId);
 
     if (!clienteId || Number.isNaN(clienteId)) {
@@ -33,15 +54,16 @@ export async function criarDocumento(req: AuthRequest, res: Response) {
       });
     }
 
-    const tipoDocumento = tipoDocumentoNormalizado(
-      req.body.tipo || 'INTERNO'
-    );
+    const tipoDocumento = tipoDocumentoNormalizado(req.body.tipo);
+    const vencimento = dataOpcional(req.body.vencimento);
 
     const documento = await prisma.documento.create({
       data: {
         nome: req.body.nome || file?.originalname || 'Documento sem nome',
         arquivo: file?.path || file?.filename || '',
+        tipo: tipoDocumento,
         status: req.body.status || 'PENDENTE',
+        vencimento,
         clienteId: cliente.id
       },
       include: {
@@ -147,13 +169,21 @@ export async function atualizarDocumento(req: AuthRequest, res: Response) {
       ? Number(req.body.clienteId)
       : undefined;
 
+    const file = req.file;
+    const tipoDocumento = req.body.tipo
+      ? tipoDocumentoNormalizado(req.body.tipo)
+      : undefined;
+
     const documento = await prisma.documento.update({
       where: {
         id
       },
       data: {
         nome: req.body.nome,
+        arquivo: file?.path || file?.filename || undefined,
+        tipo: tipoDocumento,
         status: req.body.status,
+        vencimento: dataOpcional(req.body.vencimento),
         clienteId
       },
       include: {

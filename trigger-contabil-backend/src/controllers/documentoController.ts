@@ -1,5 +1,5 @@
 import { Response } from 'express';
-import { TipoNotificacao } from '@prisma/client';
+import { Prisma, TipoNotificacao } from '@prisma/client';
 
 import { prisma } from '../prisma';
 import { AuthRequest } from '../middlewares/authMiddleware';
@@ -31,6 +31,104 @@ function dataOpcional(data?: string | null) {
   return dataConvertida;
 }
 
+function caminhoArquivo(file?: Express.Multer.File) {
+  if (!file) return undefined;
+
+  return file.path || file.filename || file.originalname;
+}
+
+function nomeCliente(cliente: {
+  nome?: string | null;
+  razaoSocial?: string | null;
+  nomeFantasia?: string | null;
+}) {
+  return (
+    cliente.nome ||
+    cliente.razaoSocial ||
+    cliente.nomeFantasia ||
+    'Cliente'
+  );
+}
+
+async function criarAcompanhamentosDocumento(params: {
+  documentoId: number;
+  documentoNome: string;
+  tipoDocumento: string;
+  cliente: {
+    id: number;
+    nome?: string | null;
+    razaoSocial?: string | null;
+    nomeFantasia?: string | null;
+    email?: string | null;
+  };
+  usuarioId: number;
+}) {
+  const { documentoNome, tipoDocumento, cliente, usuarioId } = params;
+
+  try {
+    const usuarioLogado = await prisma.usuario.findUnique({
+      where: {
+        id: usuarioId
+      }
+    });
+
+    const clienteNome = nomeCliente(cliente);
+
+    if (tipoDocumento === 'ENVIADO_PARA_CLIENTE') {
+      if (cliente.email) {
+        await criarNotificacaoAutomatica({
+          tipo: TipoNotificacao.DOCUMENTO,
+          emailDestino: cliente.email,
+          nomeDestino: clienteNome,
+          tituloEmail: `Novo documento disponível: ${documentoNome}`,
+          mensagem: `Um novo documento foi enviado para o cliente ${clienteNome}: ${documentoNome}.`,
+          usuarioId
+        });
+      }
+
+      await prisma.tarefa.create({
+        data: {
+          titulo: `Acompanhar documento enviado: ${documentoNome}`,
+          descricao: `Documento enviado para o cliente ${clienteNome}. Acompanhar recebimento e retorno, se necessário.`,
+          status: 'A_FAZER',
+          prioridade: 'MEDIA',
+          clienteId: cliente.id,
+          responsavelId: usuarioId,
+          criadoPorId: usuarioId
+        }
+      });
+    }
+
+    if (tipoDocumento === 'INTERNO') {
+      if (usuarioLogado?.email) {
+        await criarNotificacaoAutomatica({
+          tipo: TipoNotificacao.DOCUMENTO,
+          emailDestino: usuarioLogado.email,
+          nomeDestino: usuarioLogado.nome || 'Funcionário',
+          tituloEmail: `Documento interno cadastrado: ${documentoNome}`,
+          mensagem: `Um novo documento interno foi cadastrado no Trigger Contábil: ${documentoNome}.`,
+          usuarioId
+        });
+      }
+
+      await prisma.tarefa.create({
+        data: {
+          titulo: `Analisar documento interno: ${documentoNome}`,
+          descricao:
+            'Documento interno cadastrado no sistema. Verificar, classificar e dar andamento, se necessário.',
+          status: 'A_FAZER',
+          prioridade: 'MEDIA',
+          clienteId: cliente.id,
+          responsavelId: usuarioId,
+          criadoPorId: usuarioId
+        }
+      });
+    }
+  } catch (error) {
+    console.error('DOCUMENTO CRIADO, MAS FALHOU AO GERAR ACOMPANHAMENTOS:', error);
+  }
+}
+
 export async function criarDocumento(req: AuthRequest, res: Response) {
   try {
     const file = req.file;
@@ -56,11 +154,12 @@ export async function criarDocumento(req: AuthRequest, res: Response) {
 
     const tipoDocumento = tipoDocumentoNormalizado(req.body.tipo);
     const vencimento = dataOpcional(req.body.vencimento);
+    const arquivoSalvo = caminhoArquivo(file);
 
     const documento = await prisma.documento.create({
       data: {
         nome: req.body.nome || file?.originalname || 'Documento sem nome',
-        arquivo: file?.path || file?.filename || '',
+        arquivo: arquivoSalvo || '',
         tipo: tipoDocumento,
         status: req.body.status || 'PENDENTE',
         vencimento,
@@ -71,58 +170,13 @@ export async function criarDocumento(req: AuthRequest, res: Response) {
       }
     });
 
-    const usuarioLogado = await prisma.usuario.findUnique({
-      where: {
-        id: req.usuario!.id
-      }
+    await criarAcompanhamentosDocumento({
+      documentoId: documento.id,
+      documentoNome: documento.nome,
+      tipoDocumento,
+      cliente,
+      usuarioId: req.usuario!.id
     });
-
-    if (tipoDocumento === 'ENVIADO_PARA_CLIENTE') {
-      await criarNotificacaoAutomatica({
-        tipo: TipoNotificacao.DOCUMENTO,
-        emailDestino: cliente.email,
-        nomeDestino: cliente.nome,
-        tituloEmail: `Novo documento disponível: ${documento.nome}`,
-        mensagem: `Um novo documento foi enviado para o cliente ${cliente.nome}: ${documento.nome}.`,
-        usuarioId: req.usuario!.id
-      });
-
-      await prisma.tarefa.create({
-        data: {
-          titulo: `Acompanhar documento enviado: ${documento.nome}`,
-          descricao: `Documento enviado para o cliente ${cliente.nome}. Acompanhar recebimento e retorno, se necessário.`,
-          status: 'A_FAZER',
-          prioridade: 'MEDIA',
-          clienteId: cliente.id,
-          responsavelId: req.usuario!.id,
-          criadoPorId: req.usuario!.id
-        }
-      });
-    }
-
-    if (tipoDocumento === 'INTERNO') {
-      await criarNotificacaoAutomatica({
-        tipo: TipoNotificacao.DOCUMENTO,
-        emailDestino: usuarioLogado?.email || null,
-        nomeDestino: usuarioLogado?.nome || 'Funcionário',
-        tituloEmail: `Documento interno cadastrado: ${documento.nome}`,
-        mensagem: `Um novo documento interno foi cadastrado no Trigger Contábil: ${documento.nome}.`,
-        usuarioId: req.usuario!.id
-      });
-
-      await prisma.tarefa.create({
-        data: {
-          titulo: `Analisar documento interno: ${documento.nome}`,
-          descricao:
-            'Documento interno cadastrado no sistema. Verificar, classificar e dar andamento, se necessário.',
-          status: 'A_FAZER',
-          prioridade: 'MEDIA',
-          clienteId: cliente.id,
-          responsavelId: req.usuario!.id,
-          criadoPorId: req.usuario!.id
-        }
-      });
-    }
 
     return res.status(201).json(documento);
   } catch (error) {
@@ -165,27 +219,75 @@ export async function atualizarDocumento(req: AuthRequest, res: Response) {
       });
     }
 
-    const clienteId = req.body.clienteId
-      ? Number(req.body.clienteId)
-      : undefined;
+    const documentoAtual = await prisma.documento.findUnique({
+      where: {
+        id
+      }
+    });
 
-    const file = req.file;
-    const tipoDocumento = req.body.tipo
-      ? tipoDocumentoNormalizado(req.body.tipo)
-      : undefined;
+    if (!documentoAtual) {
+      return res.status(404).json({
+        erro: 'Documento não encontrado.'
+      });
+    }
+
+    const dadosAtualizacao: any = {};
+    
+    if (req.body.nome !== undefined) {
+      dadosAtualizacao.nome = String(req.body.nome || documentoAtual.nome);
+    }
+
+    if (req.body.tipo !== undefined) {
+      dadosAtualizacao.tipo = tipoDocumentoNormalizado(req.body.tipo);
+    }
+
+    if (req.body.status !== undefined) {
+      dadosAtualizacao.status = String(req.body.status || documentoAtual.status);
+    }
+
+    if (req.body.vencimento) {
+      dadosAtualizacao.vencimento = dataOpcional(req.body.vencimento);
+    }
+
+    const arquivoSalvo = caminhoArquivo(req.file);
+
+    if (arquivoSalvo) {
+      dadosAtualizacao.arquivo = arquivoSalvo;
+    }
+
+    if (req.body.clienteId !== undefined) {
+      const clienteId = Number(req.body.clienteId);
+
+      if (!clienteId || Number.isNaN(clienteId)) {
+        return res.status(400).json({
+          erro: 'Cliente inválido.'
+        });
+      }
+
+      const cliente = await prisma.cliente.findUnique({
+        where: {
+          id: clienteId
+        }
+      });
+
+      if (!cliente) {
+        return res.status(404).json({
+          erro: 'Cliente não encontrado.'
+        });
+      }
+
+      dadosAtualizacao.cliente = {
+        connect: {
+          id: clienteId
+        }
+      };
+    }
 
     const documento = await prisma.documento.update({
       where: {
         id
       },
-      data: {
-        nome: req.body.nome,
-        arquivo: file?.path || file?.filename || undefined,
-        tipo: tipoDocumento,
-        status: req.body.status,
-        vencimento: dataOpcional(req.body.vencimento),
-        clienteId
-      },
+      data: dadosAtualizacao,
       include: {
         cliente: true
       }
@@ -193,6 +295,8 @@ export async function atualizarDocumento(req: AuthRequest, res: Response) {
 
     return res.json(documento);
   } catch (error) {
+    console.error('ERRO AO ATUALIZAR DOCUMENTO:', error);
+
     return res.status(400).json({
       erro: 'Erro ao atualizar documento.',
       detalhes: error instanceof Error ? error.message : error

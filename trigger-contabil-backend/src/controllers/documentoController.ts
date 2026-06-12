@@ -1,5 +1,5 @@
 import { Response } from 'express';
-import { Prisma, TipoNotificacao } from '@prisma/client';
+import { TipoNotificacao } from '@prisma/client';
 
 import { prisma } from '../prisma';
 import { AuthRequest } from '../middlewares/authMiddleware';
@@ -8,125 +8,16 @@ import { criarNotificacaoAutomatica } from '../services/notificacaoAutomaticaSer
 function tipoDocumentoNormalizado(tipo?: string | null) {
   const tipoRecebido = String(tipo || '').trim().toUpperCase();
 
-  if (tipoRecebido === 'ENVIADO_PARA_CLIENTE') {
-    return 'ENVIADO_PARA_CLIENTE';
-  }
-
-  if (tipoRecebido === 'ENVIADO_PELO_CLIENTE') {
-    return 'ENVIADO_PELO_CLIENTE';
-  }
+  if (tipoRecebido === 'ENVIADO_PARA_CLIENTE') return 'ENVIADO_PARA_CLIENTE';
+  if (tipoRecebido === 'ENVIADO_PELO_CLIENTE') return 'ENVIADO_PELO_CLIENTE';
 
   return 'INTERNO';
 }
 
-function dataOpcional(data?: string | null) {
-  if (!data) return undefined;
+function nomeArquivoSeguro(file?: Express.Multer.File) {
+  if (!file) return '';
 
-  const dataConvertida = new Date(data);
-
-  if (Number.isNaN(dataConvertida.getTime())) {
-    return undefined;
-  }
-
-  return dataConvertida;
-}
-
-function caminhoArquivo(file?: Express.Multer.File) {
-  if (!file) return undefined;
-
-  return file.path || file.filename || file.originalname;
-}
-
-function nomeCliente(cliente: {
-  nome?: string | null;
-  razaoSocial?: string | null;
-  nomeFantasia?: string | null;
-}) {
-  return (
-    cliente.nome ||
-    cliente.razaoSocial ||
-    cliente.nomeFantasia ||
-    'Cliente'
-  );
-}
-
-async function criarAcompanhamentosDocumento(params: {
-  documentoId: number;
-  documentoNome: string;
-  tipoDocumento: string;
-  cliente: {
-    id: number;
-    nome?: string | null;
-    razaoSocial?: string | null;
-    nomeFantasia?: string | null;
-    email?: string | null;
-  };
-  usuarioId: number;
-}) {
-  const { documentoNome, tipoDocumento, cliente, usuarioId } = params;
-
-  try {
-    const usuarioLogado = await prisma.usuario.findUnique({
-      where: {
-        id: usuarioId
-      }
-    });
-
-    const clienteNome = nomeCliente(cliente);
-
-    if (tipoDocumento === 'ENVIADO_PARA_CLIENTE') {
-      if (cliente.email) {
-        await criarNotificacaoAutomatica({
-          tipo: TipoNotificacao.DOCUMENTO,
-          emailDestino: cliente.email,
-          nomeDestino: clienteNome,
-          tituloEmail: `Novo documento disponível: ${documentoNome}`,
-          mensagem: `Um novo documento foi enviado para o cliente ${clienteNome}: ${documentoNome}.`,
-          usuarioId
-        });
-      }
-
-      await prisma.tarefa.create({
-        data: {
-          titulo: `Acompanhar documento enviado: ${documentoNome}`,
-          descricao: `Documento enviado para o cliente ${clienteNome}. Acompanhar recebimento e retorno, se necessário.`,
-          status: 'A_FAZER',
-          prioridade: 'MEDIA',
-          clienteId: cliente.id,
-          responsavelId: usuarioId,
-          criadoPorId: usuarioId
-        }
-      });
-    }
-
-    if (tipoDocumento === 'INTERNO') {
-      if (usuarioLogado?.email) {
-        await criarNotificacaoAutomatica({
-          tipo: TipoNotificacao.DOCUMENTO,
-          emailDestino: usuarioLogado.email,
-          nomeDestino: usuarioLogado.nome || 'Funcionário',
-          tituloEmail: `Documento interno cadastrado: ${documentoNome}`,
-          mensagem: `Um novo documento interno foi cadastrado no Trigger Contábil: ${documentoNome}.`,
-          usuarioId
-        });
-      }
-
-      await prisma.tarefa.create({
-        data: {
-          titulo: `Analisar documento interno: ${documentoNome}`,
-          descricao:
-            'Documento interno cadastrado no sistema. Verificar, classificar e dar andamento, se necessário.',
-          status: 'A_FAZER',
-          prioridade: 'MEDIA',
-          clienteId: cliente.id,
-          responsavelId: usuarioId,
-          criadoPorId: usuarioId
-        }
-      });
-    }
-  } catch (error) {
-    console.error('DOCUMENTO CRIADO, MAS FALHOU AO GERAR ACOMPANHAMENTOS:', error);
-  }
+  return file.filename || file.path?.split(/[\\/]/).pop() || '';
 }
 
 export async function criarDocumento(req: AuthRequest, res: Response) {
@@ -141,9 +32,7 @@ export async function criarDocumento(req: AuthRequest, res: Response) {
     }
 
     const cliente = await prisma.cliente.findUnique({
-      where: {
-        id: clienteId
-      }
+      where: { id: clienteId }
     });
 
     if (!cliente) {
@@ -153,16 +42,13 @@ export async function criarDocumento(req: AuthRequest, res: Response) {
     }
 
     const tipoDocumento = tipoDocumentoNormalizado(req.body.tipo);
-    const vencimento = dataOpcional(req.body.vencimento);
-    const arquivoSalvo = caminhoArquivo(file);
+    const arquivo = nomeArquivoSeguro(file);
 
     const documento = await prisma.documento.create({
       data: {
         nome: req.body.nome || file?.originalname || 'Documento sem nome',
-        arquivo: arquivoSalvo || '',
-        tipo: tipoDocumento,
+        arquivo,
         status: req.body.status || 'PENDENTE',
-        vencimento,
         clienteId: cliente.id
       },
       include: {
@@ -170,13 +56,47 @@ export async function criarDocumento(req: AuthRequest, res: Response) {
       }
     });
 
-    await criarAcompanhamentosDocumento({
-      documentoId: documento.id,
-      documentoNome: documento.nome,
-      tipoDocumento,
-      cliente,
-      usuarioId: req.usuario!.id
-    });
+    try {
+      if (tipoDocumento === 'ENVIADO_PARA_CLIENTE') {
+        await criarNotificacaoAutomatica({
+          tipo: TipoNotificacao.DOCUMENTO,
+          emailDestino: cliente.email,
+          nomeDestino: cliente.nome,
+          tituloEmail: `Novo documento disponível: ${documento.nome}`,
+          mensagem: `Um novo documento foi enviado para o cliente ${cliente.nome}: ${documento.nome}.`,
+          usuarioId: req.usuario!.id
+        });
+
+        await prisma.tarefa.create({
+          data: {
+            titulo: `Acompanhar documento enviado: ${documento.nome}`,
+            descricao: `Documento enviado para o cliente ${cliente.nome}. Acompanhar recebimento e retorno, se necessário.`,
+            status: 'A_FAZER',
+            prioridade: 'MEDIA',
+            clienteId: cliente.id,
+            responsavelId: req.usuario!.id,
+            criadoPorId: req.usuario!.id
+          }
+        });
+      }
+
+      if (tipoDocumento === 'INTERNO') {
+        await prisma.tarefa.create({
+          data: {
+            titulo: `Analisar documento interno: ${documento.nome}`,
+            descricao:
+              'Documento interno cadastrado no sistema. Verificar, classificar e dar andamento, se necessário.',
+            status: 'A_FAZER',
+            prioridade: 'MEDIA',
+            clienteId: cliente.id,
+            responsavelId: req.usuario!.id,
+            criadoPorId: req.usuario!.id
+          }
+        });
+      }
+    } catch (error) {
+      console.error('Documento criado, mas houve erro em notificação/tarefa:', error);
+    }
 
     return res.status(201).json(documento);
   } catch (error) {
@@ -219,74 +139,34 @@ export async function atualizarDocumento(req: AuthRequest, res: Response) {
       });
     }
 
-    const documentoAtual = await prisma.documento.findUnique({
-      where: {
-        id
-      }
+    const documentoExistente = await prisma.documento.findUnique({
+      where: { id }
     });
 
-    if (!documentoAtual) {
+    if (!documentoExistente) {
       return res.status(404).json({
         erro: 'Documento não encontrado.'
       });
     }
 
+    const clienteId = req.body.clienteId ? Number(req.body.clienteId) : undefined;
+    const file = req.file;
+    const arquivo = nomeArquivoSeguro(file);
+
     const dadosAtualizacao: any = {};
-    
-    if (req.body.nome !== undefined) {
-      dadosAtualizacao.nome = String(req.body.nome || documentoAtual.nome);
-    }
 
-    if (req.body.tipo !== undefined) {
-      dadosAtualizacao.tipo = tipoDocumentoNormalizado(req.body.tipo);
-    }
+    if (req.body.nome) dadosAtualizacao.nome = req.body.nome;
+    if (req.body.status) dadosAtualizacao.status = req.body.status;
+    if (arquivo) dadosAtualizacao.arquivo = arquivo;
 
-    if (req.body.status !== undefined) {
-      dadosAtualizacao.status = String(req.body.status || documentoAtual.status);
-    }
-
-    if (req.body.vencimento) {
-      dadosAtualizacao.vencimento = dataOpcional(req.body.vencimento);
-    }
-
-    const arquivoSalvo = caminhoArquivo(req.file);
-
-    if (arquivoSalvo) {
-      dadosAtualizacao.arquivo = arquivoSalvo;
-    }
-
-    if (req.body.clienteId !== undefined) {
-      const clienteId = Number(req.body.clienteId);
-
-      if (!clienteId || Number.isNaN(clienteId)) {
-        return res.status(400).json({
-          erro: 'Cliente inválido.'
-        });
-      }
-
-      const cliente = await prisma.cliente.findUnique({
-        where: {
-          id: clienteId
-        }
-      });
-
-      if (!cliente) {
-        return res.status(404).json({
-          erro: 'Cliente não encontrado.'
-        });
-      }
-
+    if (clienteId && !Number.isNaN(clienteId)) {
       dadosAtualizacao.cliente = {
-        connect: {
-          id: clienteId
-        }
+        connect: { id: clienteId }
       };
     }
 
     const documento = await prisma.documento.update({
-      where: {
-        id
-      },
+      where: { id },
       data: dadosAtualizacao,
       include: {
         cliente: true
@@ -315,9 +195,7 @@ export async function excluirDocumento(req: AuthRequest, res: Response) {
     }
 
     await prisma.documento.delete({
-      where: {
-        id
-      }
+      where: { id }
     });
 
     return res.json({

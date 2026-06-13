@@ -575,13 +575,11 @@ export default function NotificacoesPage() {
 
                             <td className="px-5 py-4 text-center">
                               <span
-                                className={`rounded-full px-3 py-1 text-xs font-bold ${corStatus(
+                                className={`inline-flex items-center justify-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${corStatus(
                                   item.lida
                                 )}`}
                               >
-                                {item.lida
-                                  ? "Lida"
-                                  : "Não lida"}
+                                {item.lida ? "Lida" : "Não\u00A0lida"}
                               </span>
                             </td>
 

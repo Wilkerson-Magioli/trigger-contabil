@@ -21,10 +21,7 @@ function normalizarTipo(tipo: string): TipoNotificacao {
   return TipoNotificacao.SISTEMA;
 }
 
-export async function criarNotificacao(
-  req: AuthRequest,
-  res: Response
-) {
+export async function criarNotificacao(req: AuthRequest, res: Response) {
   try {
     const { tipo, mensagem, emailDestino } = req.body;
 
@@ -66,11 +63,7 @@ export async function criarNotificacao(
 
         enviadaEmail = true;
       } catch (erroEmail) {
-        console.error(
-          'Erro ao enviar e-mail da notificação:',
-          erroEmail
-        );
-
+        console.error('Erro ao enviar e-mail da notificação:', erroEmail);
         enviadaEmail = false;
       }
     }
@@ -80,7 +73,7 @@ export async function criarNotificacao(
         tipo: tipoNormalizado,
         mensagem,
         emailDestino: emailDestino || null,
-        usuarioId: usuarioDestinoId,
+        usuarioId: usuarioDestinoId ?? req.usuario?.id ?? null,
         enviadaEmail,
         lida: false
       }
@@ -97,10 +90,7 @@ export async function criarNotificacao(
   }
 }
 
-export async function listarNotificacoes(
-  req: AuthRequest,
-  res: Response
-) {
+export async function listarNotificacoes(req: AuthRequest, res: Response) {
   try {
     const clientesUsuarios = await prisma.usuario.findMany({
       where: {
@@ -111,15 +101,20 @@ export async function listarNotificacoes(
       }
     });
 
-    const idsUsuariosClientes = clientesUsuarios.map(
-      (usuario) => usuario.id
-    );
+    const idsUsuariosClientes = clientesUsuarios.map((usuario) => usuario.id);
 
     const notificacoes = await prisma.notificacao.findMany({
       where: {
-        usuarioId: {
-          notIn: idsUsuariosClientes
-        }
+        OR: [
+          {
+            usuarioId: null
+          },
+          {
+            usuarioId: {
+              notIn: idsUsuariosClientes
+            }
+          }
+        ]
       },
       orderBy: {
         criadoEm: 'desc'
@@ -135,10 +130,7 @@ export async function listarNotificacoes(
   }
 }
 
-export async function marcarComoLida(
-  req: AuthRequest,
-  res: Response
-) {
+export async function marcarComoLida(req: AuthRequest, res: Response) {
   try {
     const id = Number(req.params.id);
 
@@ -160,10 +152,7 @@ export async function marcarComoLida(
   }
 }
 
-export async function excluirNotificacao(
-  req: AuthRequest,
-  res: Response
-) {
+export async function excluirNotificacao(req: AuthRequest, res: Response) {
   try {
     const id = Number(req.params.id);
 

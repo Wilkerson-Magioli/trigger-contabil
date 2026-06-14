@@ -7,12 +7,22 @@ type EmailParams = {
   html?: string;
 };
 
-const EMAIL_ENABLED = process.env.EMAIL_ENABLED === 'true';
+function emailAtivado() {
+  return process.env.EMAIL_ENABLED === 'true';
+}
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+function getResendClient() {
+  const apiKey = process.env.RESEND_API_KEY;
+
+  if (!apiKey) {
+    return null;
+  }
+
+  return new Resend(apiKey);
+}
 
 export async function sendEmail({ to, subject, text, html }: EmailParams) {
-  if (!EMAIL_ENABLED) {
+  if (!emailAtivado()) {
     console.log('E-MAIL DESABILITADO TEMPORARIAMENTE');
     console.log({ to, subject });
 
@@ -22,8 +32,10 @@ export async function sendEmail({ to, subject, text, html }: EmailParams) {
     };
   }
 
-  if (!process.env.RESEND_API_KEY) {
-    console.error('RESEND_API_KEY não configurada.');
+  const resend = getResendClient();
+
+  if (!resend) {
+    console.error('RESEND_API_KEY não configurada. E-mail não enviado.');
 
     return {
       success: false,

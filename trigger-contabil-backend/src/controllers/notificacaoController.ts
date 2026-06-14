@@ -33,53 +33,43 @@ export async function criarNotificacao(req: AuthRequest, res: Response) {
 
     const tipoNormalizado = normalizarTipo(tipo);
 
-    let usuarioDestinoId: number | null = null;
-
-    if (emailDestino) {
-      const usuarioDestino = await prisma.usuario.findUnique({
-        where: {
-          email: emailDestino
-        }
-      });
-
-      if (usuarioDestino) {
-        usuarioDestinoId = usuarioDestino.id;
-      }
-    }
-
-    let enviadaEmail = false;
-
-    if (emailDestino) {
-      try {
-        await sendEmail({
-          to: emailDestino,
-          subject: `Trigger Contábil - ${tipoNormalizado}`,
-          text: mensagem,
-          html: `
-            <h2>${tipoNormalizado}</h2>
-            <p>${mensagem}</p>
-          `
-        });
-
-        enviadaEmail = true;
-      } catch (erroEmail) {
-        console.error('Erro ao enviar e-mail da notificação:', erroEmail);
-        enviadaEmail = false;
-      }
-    }
-
-    const notificacao = await prisma.notificacao.create({
+    const notificacaoCriada = await prisma.notificacao.create({
       data: {
         tipo: tipoNormalizado,
         mensagem,
         emailDestino: emailDestino || null,
-        usuarioId: usuarioDestinoId ?? req.usuario?.id ?? null,
-        enviadaEmail,
+        usuarioId: null,
+        enviadaEmail: false,
         lida: false
       }
     });
 
-    return res.status(201).json(notificacao);
+    let notificacaoFinal = notificacaoCriada;
+
+    if (emailDestino) {
+      const resultadoEmail = await sendEmail({
+        to: emailDestino,
+        subject: `Trigger Contábil - ${tipoNormalizado}`,
+        text: mensagem,
+        html: `
+          <h2>Trigger Contábil - ${tipoNormalizado}</h2>
+          <p>${mensagem}</p>
+        `
+      });
+
+      if (resultadoEmail?.success && !resultadoEmail?.skipped) {
+        notificacaoFinal = await prisma.notificacao.update({
+          where: {
+            id: notificacaoCriada.id
+          },
+          data: {
+            enviadaEmail: true
+          }
+        });
+      }
+    }
+
+    return res.status(201).json(notificacaoFinal);
   } catch (error) {
     console.error('Erro ao criar notificação:', error);
 

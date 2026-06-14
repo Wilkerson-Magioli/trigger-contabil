@@ -5,6 +5,10 @@ import { prisma } from '../prisma';
 import { AuthRequest } from '../middlewares/authMiddleware';
 import { criarNotificacaoAutomatica } from '../services/notificacaoAutomaticaService';
 
+function aguardar(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function montarFiltroPublico(publico: string) {
   const publicoNormalizado = String(publico || '').trim().toUpperCase();
 
@@ -88,6 +92,8 @@ async function processarEnvioComunicado(
         error
       );
     }
+
+    await aguardar(1500);
   }
 
   await prisma.tarefa.create({

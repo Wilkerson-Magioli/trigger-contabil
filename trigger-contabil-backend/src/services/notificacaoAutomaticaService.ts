@@ -54,44 +54,31 @@ export async function criarNotificacaoAutomatica({
   }
 
   if (emailDestino) {
-    sendEmail({
-      to: emailDestino,
-      subject: tituloEmail,
-      text: mensagem,
-      html: `
-        <div style="font-family: Arial, sans-serif; background-color: #F5F7FA; padding: 40px;">
-          <div style="max-width: 600px; margin: auto; background: white; border-radius: 10px; overflow: hidden;">
-            <div style="background-color: #172E49; color: white; padding: 20px; text-align: center;">
-              <h1>Trigger Contábil</h1>
-            </div>
-
-            <div style="padding: 30px;">
-              <h2>${tituloEmail}</h2>
-              <p style="font-size: 16px; color: #333; line-height: 1.6;">
-                ${mensagem}
-              </p>
-            </div>
-          </div>
-        </div>
-      `
-    })
-      .then(async (resultado) => {
-        if (resultado?.success && !resultado?.skipped) {
-          await prisma.notificacao.update({
-            where: {
-              id: notificacao.id
-            },
-            data: {
-              enviadaEmail: true
-            }
-          });
-
-          console.log('NOTIFICAÇÃO MARCADA COMO E-MAIL ENVIADO:', notificacao.id);
-        }
-      })
-      .catch((error) => {
-        console.error('E-mail não enviado, mas a notificação foi salva:', error);
+    try {
+      const resultado = await sendEmail({
+        to: emailDestino,
+        subject: tituloEmail,
+        text: mensagem,
+        html: `
+          <h2>${tituloEmail}</h2>
+          <p>${mensagem}</p>
+        `
       });
+
+      if (resultado?.success && !resultado?.skipped) {
+        await prisma.notificacao.update({
+          where: {
+            id: notificacao.id
+          },
+          data: {
+            enviadaEmail: true
+          }
+        });
+      }
+    } catch (error) {
+      console.log('E-mail não enviado, mas a notificação foi salva.');
+      console.error(error);
+    }
   }
 
   return notificacao;
@@ -113,16 +100,14 @@ export async function notificarFuncionarios({
     }
   });
 
-  await Promise.all(
-    funcionarios.map((funcionario) =>
-      criarNotificacaoAutomatica({
-        tipo,
-        mensagem,
-        emailDestino: funcionario.email,
-        nomeDestino: funcionario.nome,
-        tituloEmail,
-        usuarioId: funcionario.id
-      })
-    )
-  );
+  for (const funcionario of funcionarios) {
+    await criarNotificacaoAutomatica({
+      tipo,
+      mensagem,
+      emailDestino: funcionario.email,
+      nomeDestino: funcionario.nome,
+      tituloEmail,
+      usuarioId: funcionario.id
+    });
+  }
 }

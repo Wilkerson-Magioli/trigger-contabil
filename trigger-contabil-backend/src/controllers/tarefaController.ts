@@ -32,15 +32,13 @@ export async function criarTarefa(req: AuthRequest, res: Response) {
     });
 
     if (tarefa.responsavel?.email) {
-      criarNotificacaoAutomatica({
+      await criarNotificacaoAutomatica({
         tipo: TipoNotificacao.TAREFA,
         emailDestino: tarefa.responsavel.email,
         nomeDestino: tarefa.responsavel.nome,
         usuarioId: tarefa.responsavel.id,
         tituloEmail: `Nova tarefa atribuída: ${tarefa.titulo}`,
         mensagem: `Você recebeu uma nova tarefa no Trigger Contábil: ${tarefa.titulo}.`
-      }).catch((error) => {
-        console.error('ERRO AO NOTIFICAR NOVA TAREFA:', error);
       });
     }
 
@@ -142,15 +140,13 @@ export async function atualizarTarefa(req: AuthRequest, res: Response) {
       tarefa.responsavel?.email &&
       tarefaAntes?.responsavelId !== tarefa.responsavelId
     ) {
-      criarNotificacaoAutomatica({
+      await criarNotificacaoAutomatica({
         tipo: TipoNotificacao.TAREFA,
         emailDestino: tarefa.responsavel.email,
         nomeDestino: tarefa.responsavel.nome,
         usuarioId: tarefa.responsavel.id,
         tituloEmail: `Tarefa atribuída a você: ${tarefa.titulo}`,
         mensagem: `A tarefa "${tarefa.titulo}" foi atribuída a você no Trigger Contábil.`
-      }).catch((error) => {
-        console.error('ERRO AO NOTIFICAR ALTERAÇÃO DE RESPONSÁVEL:', error);
       });
     }
 
@@ -180,15 +176,13 @@ export async function moverTarefa(req: AuthRequest, res: Response) {
     });
 
     if (tarefa.responsavel?.email) {
-      criarNotificacaoAutomatica({
+      await criarNotificacaoAutomatica({
         tipo: TipoNotificacao.TAREFA,
         emailDestino: tarefa.responsavel.email,
         nomeDestino: tarefa.responsavel.nome,
         usuarioId: tarefa.responsavel.id,
         tituloEmail: `Status da tarefa atualizado: ${tarefa.titulo}`,
         mensagem: `A tarefa "${tarefa.titulo}" foi movida para o status ${tarefa.status}.`
-      }).catch((error) => {
-        console.error('ERRO AO NOTIFICAR MOVIMENTAÇÃO DE TAREFA:', error);
       });
     }
 

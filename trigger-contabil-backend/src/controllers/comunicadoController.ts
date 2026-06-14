@@ -55,27 +55,23 @@ async function processarEnvioComunicado(
   let totalEnviado = 0;
   let totalErro = 0;
 
-  const resultados = await Promise.allSettled(
-    clientes.map((cliente) =>
-      criarNotificacaoAutomatica({
+  for (const cliente of clientes) {
+    try {
+      await criarNotificacaoAutomatica({
         tipo: TipoNotificacao.SISTEMA,
         emailDestino: cliente.email,
         nomeDestino: cliente.nome,
         tituloEmail: `Novo comunicado: ${comunicado.titulo}`,
         mensagem: `Comunicado enviado para ${cliente.nome}: ${comunicado.titulo}.`,
         usuarioId
-      })
-    )
-  );
+      });
 
-  resultados.forEach((resultado) => {
-    if (resultado.status === 'fulfilled') {
       totalEnviado++;
-    } else {
+    } catch (error) {
       totalErro++;
-      console.error('ERRO AO CRIAR NOTIFICAÇÃO DO COMUNICADO:', resultado.reason);
+      console.error('ERRO AO CRIAR NOTIFICAÇÃO DO COMUNICADO:', error);
     }
-  });
+  }
 
   await prisma.tarefa.create({
     data: {

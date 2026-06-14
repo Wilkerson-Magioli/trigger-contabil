@@ -93,7 +93,7 @@ async function processarEnvioComunicado(
       );
     }
 
-    await aguardar(6000);
+    await aguardar(10000);
   }
 
   await prisma.tarefa.create({

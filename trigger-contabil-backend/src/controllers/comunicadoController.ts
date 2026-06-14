@@ -52,12 +52,16 @@ async function processarEnvioComunicado(
     where: montarFiltroPublico(comunicado.publico)
   });
 
+  const clientesComEmail = clientes.filter(
+    (cliente) => cliente.email && cliente.email.trim() !== ''
+  );
+
   let totalEnviado = 0;
   let totalErro = 0;
 
-  for (const cliente of clientes) {
+  for (const cliente of clientesComEmail) {
     try {
-      await criarNotificacaoAutomatica({
+      const notificacao = await criarNotificacaoAutomatica({
         tipo: TipoNotificacao.SISTEMA,
         emailDestino: cliente.email,
         nomeDestino: cliente.nome,
@@ -66,17 +70,24 @@ async function processarEnvioComunicado(
         usuarioId
       });
 
-      totalEnviado++;
+      if (notificacao.enviadaEmail) {
+        totalEnviado++;
+      } else {
+        totalErro++;
+      }
     } catch (error) {
       totalErro++;
-      console.error('ERRO AO CRIAR NOTIFICAÇÃO DO COMUNICADO:', error);
+      console.error(
+        `ERRO AO CRIAR/ENVIAR NOTIFICAÇÃO DO COMUNICADO PARA ${cliente.email}:`,
+        error
+      );
     }
   }
 
   await prisma.tarefa.create({
     data: {
       titulo: `Acompanhar comunicado: ${comunicado.titulo}`,
-      descricao: `Comunicado enviado para ${clientes.length} cliente(s). Verificar leitura e retorno, se necessário.`,
+      descricao: `Comunicado enviado para ${clientesComEmail.length} cliente(s). Verificar leitura e retorno, se necessário.`,
       status: 'A_FAZER',
       prioridade: 'MEDIA',
       responsavelId: usuarioId,
@@ -94,7 +105,7 @@ async function processarEnvioComunicado(
 
   return {
     comunicado: comunicadoAtualizado,
-    totalClientes: clientes.length,
+    totalClientes: clientesComEmail.length,
     totalEnviado,
     totalErro
   };

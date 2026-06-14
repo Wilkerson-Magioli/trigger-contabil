@@ -33,7 +33,7 @@ export async function criarNotificacaoAutomatica({
     }
   }
 
-  const notificacao = await prisma.notificacao.create({
+  let notificacao = await prisma.notificacao.create({
     data: {
       tipo,
       mensagem,
@@ -54,30 +54,25 @@ export async function criarNotificacaoAutomatica({
   }
 
   if (emailDestino) {
-    try {
-      const resultado = await sendEmail({
-        to: emailDestino,
-        subject: tituloEmail,
-        text: mensagem,
-        html: `
-          <h2>${tituloEmail}</h2>
-          <p>${mensagem}</p>
-        `
-      });
+    const resultado = await sendEmail({
+      to: emailDestino,
+      subject: tituloEmail,
+      text: mensagem,
+      html: `
+        <h2>${tituloEmail}</h2>
+        <p>${mensagem}</p>
+      `
+    });
 
-      if (resultado?.success && !resultado?.skipped) {
-        await prisma.notificacao.update({
-          where: {
-            id: notificacao.id
-          },
-          data: {
-            enviadaEmail: true
-          }
-        });
-      }
-    } catch (error) {
-      console.log('E-mail não enviado, mas a notificação foi salva.');
-      console.error(error);
+    if (resultado?.success && !resultado?.skipped) {
+      notificacao = await prisma.notificacao.update({
+        where: {
+          id: notificacao.id
+        },
+        data: {
+          enviadaEmail: true
+        }
+      });
     }
   }
 

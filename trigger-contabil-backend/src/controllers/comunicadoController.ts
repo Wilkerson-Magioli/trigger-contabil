@@ -59,15 +59,21 @@ async function processarEnvioComunicado(
   let totalEnviado = 0;
   let totalErro = 0;
 
+  console.log(
+    `COMUNICADO ${comunicado.id}: ${clientesComEmail.length} cliente(s) com e-mail encontrados.`
+  );
+
   for (const cliente of clientesComEmail) {
     try {
+      console.log(`Enviando comunicado para: ${cliente.email}`);
+
       const notificacao = await criarNotificacaoAutomatica({
         tipo: TipoNotificacao.SISTEMA,
         emailDestino: cliente.email,
         nomeDestino: cliente.nome,
         tituloEmail: `Novo comunicado: ${comunicado.titulo}`,
         mensagem: `Comunicado enviado para ${cliente.nome}: ${comunicado.titulo}.`,
-        usuarioId
+        usuarioId: null
       });
 
       if (notificacao.enviadaEmail) {
@@ -78,7 +84,7 @@ async function processarEnvioComunicado(
     } catch (error) {
       totalErro++;
       console.error(
-        `ERRO AO CRIAR/ENVIAR NOTIFICAÇÃO DO COMUNICADO PARA ${cliente.email}:`,
+        `ERRO AO ENVIAR COMUNICADO PARA ${cliente.email}:`,
         error
       );
     }

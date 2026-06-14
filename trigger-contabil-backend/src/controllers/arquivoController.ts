@@ -114,13 +114,15 @@ export async function enviarArquivoParaCliente(
       }
     });
 
-    await criarNotificacaoAutomatica({
+    criarNotificacaoAutomatica({
       tipo: TipoNotificacao.DOCUMENTO,
       emailDestino: cliente.email,
       nomeDestino: cliente.nome,
       tituloEmail: `Novo arquivo disponível: ${documento.nome}`,
       mensagem: `O escritório enviou um novo arquivo para o cliente ${cliente.nome}: ${documento.nome}.`,
       usuarioId: req.usuario.id
+    }).catch((error) => {
+      console.error('ERRO AO CRIAR NOTIFICAÇÃO DO ARQUIVO:', error);
     });
 
     await prisma.tarefa.create({

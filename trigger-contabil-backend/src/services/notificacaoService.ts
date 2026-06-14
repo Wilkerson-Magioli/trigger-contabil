@@ -13,7 +13,7 @@ export async function enviarNotificacao({
   titulo,
   mensagem
 }: NotificacaoDTO) {
-  await sendEmail({
+  return sendEmail({
     to: email,
     subject: titulo,
     text: mensagem,

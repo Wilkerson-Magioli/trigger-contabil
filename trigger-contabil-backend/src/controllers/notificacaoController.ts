@@ -33,7 +33,7 @@ export async function criarNotificacao(req: AuthRequest, res: Response) {
 
     const tipoNormalizado = normalizarTipo(tipo);
 
-    const notificacaoCriada = await prisma.notificacao.create({
+    let notificacao = await prisma.notificacao.create({
       data: {
         tipo: tipoNormalizado,
         mensagem,
@@ -44,11 +44,11 @@ export async function criarNotificacao(req: AuthRequest, res: Response) {
       }
     });
 
-    let notificacaoFinal = notificacaoCriada;
+    console.log('NOTIFICAÇÃO MANUAL CRIADA COM SUCESSO:', notificacao.id);
 
-    if (emailDestino) {
+    if (emailDestino && String(emailDestino).trim() !== '') {
       const resultadoEmail = await sendEmail({
-        to: emailDestino,
+        to: String(emailDestino).trim(),
         subject: `Trigger Contábil - ${tipoNormalizado}`,
         text: mensagem,
         html: `
@@ -58,18 +58,23 @@ export async function criarNotificacao(req: AuthRequest, res: Response) {
       });
 
       if (resultadoEmail?.success && !resultadoEmail?.skipped) {
-        notificacaoFinal = await prisma.notificacao.update({
+        notificacao = await prisma.notificacao.update({
           where: {
-            id: notificacaoCriada.id
+            id: notificacao.id
           },
           data: {
             enviadaEmail: true
           }
         });
+
+        console.log(
+          'E-MAIL DA NOTIFICAÇÃO MANUAL ENVIADO COM SUCESSO:',
+          notificacao.id
+        );
       }
     }
 
-    return res.status(201).json(notificacaoFinal);
+    return res.status(201).json(notificacao);
   } catch (error) {
     console.error('Erro ao criar notificação:', error);
 
@@ -82,30 +87,7 @@ export async function criarNotificacao(req: AuthRequest, res: Response) {
 
 export async function listarNotificacoes(req: AuthRequest, res: Response) {
   try {
-    const clientesUsuarios = await prisma.usuario.findMany({
-      where: {
-        tipoAcesso: 'CLIENTE'
-      },
-      select: {
-        id: true
-      }
-    });
-
-    const idsUsuariosClientes = clientesUsuarios.map((usuario) => usuario.id);
-
     const notificacoes = await prisma.notificacao.findMany({
-      where: {
-        OR: [
-          {
-            usuarioId: null
-          },
-          {
-            usuarioId: {
-              notIn: idsUsuariosClientes
-            }
-          }
-        ]
-      },
       orderBy: {
         criadoEm: 'desc'
       }

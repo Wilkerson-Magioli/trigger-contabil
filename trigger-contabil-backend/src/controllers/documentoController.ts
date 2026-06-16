@@ -8,8 +8,20 @@ import { criarNotificacaoAutomatica } from '../services/notificacaoAutomaticaSer
 function tipoDocumentoNormalizado(tipo?: string | null) {
   const tipoRecebido = String(tipo || '').trim().toUpperCase();
 
-  if (tipoRecebido === 'ENVIADO_PARA_CLIENTE') return 'ENVIADO_PARA_CLIENTE';
-  if (tipoRecebido === 'ENVIADO_PELO_CLIENTE') return 'ENVIADO_PELO_CLIENTE';
+  if (
+    tipoRecebido === 'ENVIADO_PARA_CLIENTE' ||
+    tipoRecebido === 'CLIENTE' ||
+    tipoRecebido === 'ENVIADO'
+  ) {
+    return 'ENVIADO_PARA_CLIENTE';
+  }
+
+  if (
+    tipoRecebido === 'ENVIADO_PELO_CLIENTE' ||
+    tipoRecebido === 'CLIENTE_ENVIO'
+  ) {
+    return 'ENVIADO_PELO_CLIENTE';
+  }
 
   return 'INTERNO';
 }
@@ -42,6 +54,10 @@ export async function criarDocumento(req: AuthRequest, res: Response) {
     }
 
     const tipoDocumento = tipoDocumentoNormalizado(req.body.tipo);
+
+    console.log('TIPO RECEBIDO:', req.body.tipo);
+    console.log('TIPO NORMALIZADO:', tipoDocumento);
+
     const arquivo = nomeArquivoSeguro(file);
 
     const documento = await prisma.documento.create({
@@ -58,6 +74,8 @@ export async function criarDocumento(req: AuthRequest, res: Response) {
 
     try {
       if (tipoDocumento === 'ENVIADO_PARA_CLIENTE') {
+        console.log('ENVIANDO NOTIFICAÇÃO DO DOCUMENTO...');
+
         await criarNotificacaoAutomatica({
           tipo: TipoNotificacao.DOCUMENTO,
           emailDestino: cliente.email,

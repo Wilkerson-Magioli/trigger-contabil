@@ -1,10 +1,11 @@
 import { Response } from 'express';
-import { TipoAcesso, TipoNotificacao } from '@prisma/client';
+import { TipoAcesso, TipoDocumento, TipoNotificacao } from '@prisma/client';
 
 import { prisma } from '../prisma';
 import { AuthRequest } from '../middlewares/authMiddleware';
 
 import { criarNotificacaoAutomatica } from '../services/notificacaoAutomaticaService';
+import { salvarArquivo } from '../services/storageService';
 
 async function buscarClienteLogado(usuarioId: number) {
   return prisma.cliente.findUnique({
@@ -136,11 +137,13 @@ export async function enviarDocumentoAoEscritorio(
     }
 
     const arquivo = req.file;
+    const caminho = await salvarArquivo(arquivo);
 
     const documento = await prisma.documento.create({
       data: {
         nome: req.body.nome || arquivo.originalname || 'Documento sem nome',
-        arquivo: arquivo.path || arquivo.filename || '',
+        arquivo: caminho,
+        tipo: TipoDocumento.ENVIADO_PELO_CLIENTE,
         status: 'ENVIADO',
         clienteId: cliente.id
       }
@@ -299,9 +302,10 @@ export async function listarComunicadosCliente(
       where: {
         status: 'ENVIADO'
       },
-      orderBy: {
-        criadoEm: 'desc'
-      }
+      orderBy: [
+        { enviadoEm: 'desc' },
+        { criadoEm: 'desc' }
+      ]
     });
 
     return res.json({

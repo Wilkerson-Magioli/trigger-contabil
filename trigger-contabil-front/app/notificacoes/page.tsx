@@ -593,13 +593,11 @@ export default function NotificacoesPage() {
                                         item.id
                                       )
                                     }
-                                    className="flex items-center gap-1 rounded-lg bg-[#172E49]/10 px-3 py-2 text-xs font-bold text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
+                                    aria-label="Marcar notificação como lida"
+                                    title="Marcar como lida"
+                                    className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#172E49]/10 text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
                                   >
-                                    <Eye
-                                      size={14}
-                                    />
-                                    Marcar
-                                    lida
+                                    <Eye size={16} />
                                   </button>
                                 )}
 
@@ -610,12 +608,11 @@ export default function NotificacoesPage() {
                                       item.id
                                     )
                                   }
-                                  className="flex items-center gap-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-600 hover:text-white"
+                                  aria-label="Excluir notificação"
+                                  title="Excluir"
+                                  className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-600 transition hover:bg-red-600 hover:text-white"
                                 >
-                                  <Trash2
-                                    size={14}
-                                  />
-                                  Excluir
+                                  <Trash2 size={16} />
                                 </button>
                               </div>
                             </td>

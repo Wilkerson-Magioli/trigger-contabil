@@ -432,19 +432,21 @@ export default function ClientesPage() {
                             <button
                               type="button"
                               onClick={() => abrirEditarCliente(cliente)}
-                              className="flex items-center gap-1 rounded-lg bg-[#172E49]/10 px-3 py-2 text-xs font-bold text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
+                              aria-label="Editar cliente"
+                              title="Editar"
+                              className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#172E49]/10 text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
                             >
-                              <Edit3 size={14} />
-                              Editar
+                              <Edit3 size={16} />
                             </button>
 
                             <button
                               type="button"
                               onClick={() => excluirCliente(cliente)}
-                              className="flex items-center gap-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-600 hover:text-white"
+                              aria-label="Inativar cliente"
+                              title="Inativar"
+                              className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-600 transition hover:bg-red-600 hover:text-white"
                             >
-                              <Trash2 size={14} />
-                              Inativar
+                              <Trash2 size={16} />
                             </button>
                           </div>
                         </td>

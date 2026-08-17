@@ -428,19 +428,21 @@ export default function PortalClienteDocumentosPage() {
                           <button
                             type="button"
                             onClick={() => abrirDocumento(doc)}
-                            className="flex items-center gap-1 rounded-lg bg-[#172E49]/10 px-3 py-2 text-xs font-bold text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
+                            aria-label="Abrir documento"
+                            title="Abrir"
+                            className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#172E49]/10 text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
                           >
-                            <Eye size={14} />
-                            Abrir
+                            <Eye size={16} />
                           </button>
 
                           <button
                             type="button"
                             onClick={() => excluirDocumento(doc.id)}
-                            className="flex items-center gap-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-600 hover:text-white"
+                            aria-label="Excluir documento"
+                            title="Excluir"
+                            className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-600 transition hover:bg-red-600 hover:text-white"
                           >
-                            <Trash2 size={14} />
-                            Excluir
+                            <Trash2 size={16} />
                           </button>
                         </div>
                       </td>

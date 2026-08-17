@@ -160,15 +160,18 @@ model Tarefa {
 }
 
 model Documento {
-  id          Int      @id @default(autoincrement())
+  id          Int             @id @default(autoincrement())
   nome        String
   arquivo     String
-  status      String   @default("PENDENTE")
+  tipo        TipoDocumento   @default(INTERNO)
+  status      String          @default("PENDENTE")
+  vencimento  DateTime?
 
   clienteId   Int
   cliente     Cliente @relation(fields: [clienteId], references: [id])
 
-  criadoEm    DateTime @default(now())
+  criadoEm    DateTime         @default(now())
+  atualizadoEm DateTime        @updatedAt
 }
 
 model Financeiro {
@@ -225,4 +228,3 @@ model Importacao {
 
   cliente      Cliente? @relation(fields: [clienteId], references: [id])
 }
-

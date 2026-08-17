@@ -274,6 +274,48 @@ export async function listarClientes(req: Request, res: Response) {
   }
 }
 
+export async function pesquisarClientes(req: Request, res: Response) {
+  try {
+    const termo = String(req.query.q || '').trim();
+    const limiteRecebido = Number(req.query.limit || 20);
+    const limite = Number.isFinite(limiteRecebido)
+      ? Math.min(Math.max(Math.trunc(limiteRecebido), 1), 50)
+      : 20;
+
+    if (termo.length < 2) {
+      return res.json([]);
+    }
+
+    const clientes = await prisma.cliente.findMany({
+      where: {
+        status: StatusCliente.ATIVO,
+        OR: [
+          { nome: { contains: termo } },
+          { razaoSocial: { contains: termo } },
+          { nomeFantasia: { contains: termo } }
+        ]
+      },
+      select: {
+        id: true,
+        nome: true,
+        razaoSocial: true,
+        nomeFantasia: true
+      },
+      orderBy: {
+        nome: 'asc'
+      },
+      take: limite
+    });
+
+    return res.json(clientes);
+  } catch (error) {
+    return res.status(400).json({
+      erro: 'Erro ao pesquisar clientes.',
+      detalhes: error instanceof Error ? error.message : error
+    });
+  }
+}
+
 export async function buscarClientePorId(req: Request, res: Response) {
   try {
     const id = Number(req.params.id);

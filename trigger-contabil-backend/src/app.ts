@@ -12,6 +12,7 @@ import comunicadoRoutes from './routes/comunicadoRoutes';
 import arquivoRoutes from './routes/arquivoRoutes';
 import dashboardRoutes from './routes/dashboardRoutes';
 import portalClienteRoutes from './routes/portalClienteRoutes';
+import { servirUpload } from './controllers/uploadController';
 
 const app = express();
 
@@ -38,6 +39,7 @@ app.use(
   '/uploads',
   express.static(path.resolve(process.cwd(), 'uploads'))
 );
+app.get('/uploads/:arquivo', servirUpload);
 
 app.get('/', (req, res) => {
   res.json({

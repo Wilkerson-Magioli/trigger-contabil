@@ -192,9 +192,10 @@ export async function listarComunicados(req: AuthRequest, res: Response) {
       include: {
         criadoPor: true
       },
-      orderBy: {
-        criadoEm: 'desc'
-      }
+      orderBy: [
+        { enviadoEm: 'desc' },
+        { criadoEm: 'desc' }
+      ]
     });
 
     return res.json(comunicados);

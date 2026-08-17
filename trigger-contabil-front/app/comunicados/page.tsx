@@ -496,29 +496,32 @@ export default function ComunicadosPage() {
                                 <button
                                   type="button"
                                   onClick={() => enviarComunicado(item)}
-                                  className="flex items-center gap-1 rounded-lg bg-green-50 px-3 py-2 text-xs font-bold text-green-700 transition hover:bg-green-600 hover:text-white"
+                                  aria-label="Enviar comunicado"
+                                  title="Enviar"
+                                  className="flex h-9 w-9 items-center justify-center rounded-lg bg-green-50 text-green-700 transition hover:bg-green-600 hover:text-white"
                                 >
-                                  <Send size={14} />
-                                  Enviar
+                                  <Send size={16} />
                                 </button>
                               )}
 
                               <button
                                 type="button"
                                 onClick={() => abrirEditar(item)}
-                                className="flex items-center gap-1 rounded-lg bg-[#172E49]/10 px-3 py-2 text-xs font-bold text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
+                                aria-label="Editar comunicado"
+                                title="Editar"
+                                className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#172E49]/10 text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
                               >
-                                <Edit3 size={14} />
-                                Editar
+                                <Edit3 size={16} />
                               </button>
 
                               <button
                                 type="button"
                                 onClick={() => excluirComunicado(item.id)}
-                                className="flex items-center gap-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-600 hover:text-white"
+                                aria-label="Excluir comunicado"
+                                title="Excluir"
+                                className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-600 transition hover:bg-red-600 hover:text-white"
                               >
-                                <Trash2 size={14} />
-                                Excluir
+                                <Trash2 size={16} />
                               </button>
                             </div>
                           </td>

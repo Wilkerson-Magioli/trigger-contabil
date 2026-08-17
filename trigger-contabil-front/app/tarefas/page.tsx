@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { Edit3, Trash2 } from 'lucide-react';
 import { Sidebar } from '../../components/Sidebar';
 
 type StatusTarefa = 'A_FAZER' | 'EM_ANDAMENTO' | 'CONCLUIDO';
@@ -33,7 +34,10 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
 export default function TarefasPage() {
   const [tarefas, setTarefas] = useState<Tarefa[]>([]);
-  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [clientesEncontrados, setClientesEncontrados] = useState<Cliente[]>([]);
+  const [buscaCliente, setBuscaCliente] = useState('');
+  const [buscandoClientes, setBuscandoClientes] = useState(false);
+  const [mostrarClientes, setMostrarClientes] = useState(false);
   const [funcionarios, setFuncionarios] = useState<Funcionario[]>([]);
 
   const [busca, setBusca] = useState('');
@@ -91,18 +95,7 @@ export default function TarefasPage() {
             ...(tarefasData.concluidas || []),
           ];
 
-      let clientesData: Cliente[] = [];
       let funcionariosData: Funcionario[] = [];
-
-      try {
-        const respostaClientes = await apiRequest('/clientes');
-
-        clientesData = Array.isArray(respostaClientes)
-          ? respostaClientes
-          : respostaClientes?.clientes || respostaClientes?.data || [];
-      } catch (error) {
-        console.error('Erro ao carregar clientes:', error);
-      }
 
       try {
         const respostaFuncionarios = await apiRequest('/usuarios/funcionarios');
@@ -132,7 +125,6 @@ export default function TarefasPage() {
       );
 
       setTarefas(tarefasNormalizadas);
-      setClientes(clientesData);
       setFuncionarios(funcionariosUnicos);
     } catch (error) {
       console.error('Erro ao carregar tarefas:', error);
@@ -142,6 +134,41 @@ export default function TarefasPage() {
   useEffect(() => {
     carregarDados();
   }, []);
+
+  useEffect(() => {
+    const termo = buscaCliente.trim();
+
+    if (!modalCriarAberto || novaTarefa.clienteId || termo.length < 3) {
+      setClientesEncontrados([]);
+      setBuscandoClientes(false);
+      return;
+    }
+
+    let consultaAtiva = true;
+    const temporizador = window.setTimeout(async () => {
+      try {
+        setBuscandoClientes(true);
+        const resultado = await apiRequest(
+          `/clientes/busca?q=${encodeURIComponent(termo)}&limit=20`
+        );
+
+        if (consultaAtiva) {
+          setClientesEncontrados(Array.isArray(resultado) ? resultado : []);
+          setMostrarClientes(true);
+        }
+      } catch (error) {
+        console.error('Erro ao pesquisar clientes:', error);
+        if (consultaAtiva) setClientesEncontrados([]);
+      } finally {
+        if (consultaAtiva) setBuscandoClientes(false);
+      }
+    }, 300);
+
+    return () => {
+      consultaAtiva = false;
+      window.clearTimeout(temporizador);
+    };
+  }, [buscaCliente, modalCriarAberto, novaTarefa.clienteId]);
 
   function nomeCliente(cliente?: Cliente) {
     return (
@@ -208,6 +235,9 @@ export default function TarefasPage() {
         clienteId: '',
         responsavelId: '',
       });
+      setBuscaCliente('');
+      setClientesEncontrados([]);
+      setMostrarClientes(false);
 
       await carregarDados();
     } catch (error) {
@@ -489,17 +519,21 @@ export default function TarefasPage() {
                         <button
                           type="button"
                           onClick={() => abrirEditarTarefa(tarefa)}
-                          className="flex-1 rounded-xl bg-[#172E49]/10 px-3 py-2 text-xs font-bold text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
+                          aria-label="Editar tarefa"
+                          title="Editar"
+                          className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#172E49]/10 text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
                         >
-                          Editar
+                          <Edit3 size={16} />
                         </button>
 
                         <button
                           type="button"
                           onClick={() => excluirTarefa(tarefa.id)}
-                          className="flex-1 rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-600 hover:text-white"
+                          aria-label="Excluir tarefa"
+                          title="Excluir"
+                          className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-50 text-red-600 transition hover:bg-red-600 hover:text-white"
                         >
-                          Excluir
+                          <Trash2 size={16} />
                         </button>
                       </div>
                     </div>
@@ -573,24 +607,60 @@ export default function TarefasPage() {
                     <option value="ALTA">Alta</option>
                   </select>
 
-                  <select
-                    value={novaTarefa.clienteId}
-                    onChange={(e) =>
-                      setNovaTarefa({
-                        ...novaTarefa,
-                        clienteId: e.target.value,
-                      })
-                    }
-                    className="rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none"
-                  >
-                    <option value="">Cliente</option>
+                  <div className="relative">
+                    <input
+                      value={buscaCliente}
+                      role="combobox"
+                      aria-autocomplete="list"
+                      aria-expanded={mostrarClientes}
+                      aria-controls="clientes-tarefa"
+                      autoComplete="off"
+                      placeholder="Cliente (3 caracteres)"
+                      onFocus={() => setMostrarClientes(true)}
+                      onBlur={() => window.setTimeout(() => setMostrarClientes(false), 150)}
+                      onChange={(e) => {
+                        setBuscaCliente(e.target.value);
+                        setNovaTarefa({ ...novaTarefa, clienteId: '' });
+                        setMostrarClientes(true);
+                      }}
+                      className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#172E49]"
+                    />
 
-                    {clientes.map((cliente) => (
-                      <option key={cliente.id} value={cliente.id}>
-                        {nomeCliente(cliente)}
-                      </option>
-                    ))}
-                  </select>
+                    {mostrarClientes && buscaCliente.trim().length >= 3 && !novaTarefa.clienteId && (
+                      <div
+                        id="clientes-tarefa"
+                        role="listbox"
+                        className="absolute z-20 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border border-gray-200 bg-white p-2 shadow-lg"
+                      >
+                        {buscandoClientes ? (
+                          <p className="px-3 py-3 text-sm text-gray-500">Buscando clientes...</p>
+                        ) : clientesEncontrados.length === 0 ? (
+                          <p className="px-3 py-3 text-sm text-gray-500">Nenhum cliente encontrado.</p>
+                        ) : (
+                          clientesEncontrados.map((cliente) => (
+                            <button
+                              key={cliente.id}
+                              type="button"
+                              role="option"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => {
+                                setNovaTarefa({
+                                  ...novaTarefa,
+                                  clienteId: String(cliente.id),
+                                });
+                                setBuscaCliente(nomeCliente(cliente));
+                                setClientesEncontrados([]);
+                                setMostrarClientes(false);
+                              }}
+                              className="block w-full rounded-lg px-3 py-3 text-left text-sm font-semibold text-gray-700 hover:bg-[#172E49]/10 hover:text-[#172E49]"
+                            >
+                              {nomeCliente(cliente)}
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
 
                   <select
                     value={novaTarefa.responsavelId}

@@ -8,6 +8,7 @@ import {
   consultarDadosCnpj,
   criarCliente,
   listarClientes,
+  pesquisarClientes,
   buscarClientePorId,
   atualizarCliente,
   excluirCliente
@@ -41,6 +42,11 @@ router.post(
 router.get(
   '/',
   listarClientes
+);
+
+router.get(
+  '/busca',
+  pesquisarClientes
 );
 
 router.get(

@@ -52,18 +52,23 @@ type Documento = {
   tipo?: string | null;
   status: string;
   vencimento?: string | null;
+  criadoEm?: string | null;
   clienteId: number;
   cliente?: Cliente | null;
 };
 
 export default function DocumentosPage() {
   const [documentos, setDocumentos] = useState<Documento[]>([]);
-  const [clientes, setClientes] = useState<Cliente[]>([]);
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [editando, setEditando] = useState<Documento | null>(null);
 
   const [nome, setNome] = useState("");
   const [clienteId, setClienteId] = useState("");
+  const [buscaCliente, setBuscaCliente] = useState("");
+  const [clientesEncontrados, setClientesEncontrados] = useState<Cliente[]>([]);
+  const [buscandoClientes, setBuscandoClientes] = useState(false);
+  const [mostrarClientes, setMostrarClientes] = useState(false);
+  const [clienteEmFoco, setClienteEmFoco] = useState(-1);
   const [tipo, setTipo] = useState("ENVIADO_PARA_CLIENTE");
   const [status, setStatus] = useState("PENDENTE");
   const [vencimento, setVencimento] = useState("");
@@ -84,21 +89,56 @@ export default function DocumentosPage() {
       toast.error("Erro ao carregar documentos.");
     }
 
-    try {
-      const listaClientes = await apiFetch("/clientes");
-      setClientes(Array.isArray(listaClientes) ? listaClientes : []);
-    } catch (error) {
-      console.error(error);
-      setClientes([]);
-      toast.error("Erro ao carregar clientes.");
-    } finally {
-      setCarregando(false);
-    }
+    setCarregando(false);
   }
 
   useEffect(() => {
     carregarDados();
   }, []);
+
+  useEffect(() => {
+    const termo = buscaCliente.trim();
+
+    if (!mostrarFormulario || clienteId || termo.length < 2) {
+      setClientesEncontrados([]);
+      setBuscandoClientes(false);
+      return;
+    }
+
+    let consultaAtiva = true;
+
+    const temporizador = window.setTimeout(async () => {
+      try {
+        setBuscandoClientes(true);
+
+        const resultado = await apiFetch(
+          `/clientes/busca?q=${encodeURIComponent(termo)}&limit=20`
+        );
+
+        if (consultaAtiva) {
+          setClientesEncontrados(Array.isArray(resultado) ? resultado : []);
+          setClienteEmFoco(-1);
+          setMostrarClientes(true);
+        }
+      } catch (error) {
+        console.error(error);
+
+        if (consultaAtiva) {
+          setClientesEncontrados([]);
+          toast.error("Erro ao pesquisar clientes.");
+        }
+      } finally {
+        if (consultaAtiva) {
+          setBuscandoClientes(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      consultaAtiva = false;
+      window.clearTimeout(temporizador);
+    };
+  }, [buscaCliente, clienteId, mostrarFormulario]);
 
   function contarPorStatus(statusAlvo: string) {
     return documentos.filter(
@@ -219,6 +259,10 @@ export default function DocumentosPage() {
     setEditando(null);
     setNome("");
     setClienteId("");
+    setBuscaCliente("");
+    setClientesEncontrados([]);
+    setMostrarClientes(false);
+    setClienteEmFoco(-1);
     setTipo("ENVIADO_PARA_CLIENTE");
     setStatus("PENDENTE");
     setVencimento("");
@@ -230,6 +274,10 @@ export default function DocumentosPage() {
     setEditando(documento);
     setNome(documento.nome || "");
     setClienteId(String(documento.clienteId || ""));
+    setBuscaCliente(nomeCliente(documento.cliente, documento.clienteId));
+    setClientesEncontrados([]);
+    setMostrarClientes(false);
+    setClienteEmFoco(-1);
 
     const tipoAtual =
       documento.tipo === "ENVIADO_PELO_CLIENTE"
@@ -249,10 +297,61 @@ export default function DocumentosPage() {
     setMostrarFormulario(false);
     setEditando(null);
     setArquivo(null);
+    setClientesEncontrados([]);
+    setMostrarClientes(false);
+    setClienteEmFoco(-1);
+  }
+
+  function selecionarCliente(cliente: Cliente) {
+    setClienteId(String(cliente.id));
+    setBuscaCliente(nomeCliente(cliente));
+    setClientesEncontrados([]);
+    setMostrarClientes(false);
+    setClienteEmFoco(-1);
+  }
+
+  function alterarBuscaCliente(valor: string) {
+    setBuscaCliente(valor);
+    setClienteId("");
+    setMostrarClientes(true);
+    setClienteEmFoco(-1);
+  }
+
+  function navegarResultadosCliente(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (!mostrarClientes || clientesEncontrados.length === 0) return;
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setClienteEmFoco((atual) =>
+        atual >= clientesEncontrados.length - 1 ? 0 : atual + 1
+      );
+    }
+
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setClienteEmFoco((atual) =>
+        atual <= 0 ? clientesEncontrados.length - 1 : atual - 1
+      );
+    }
+
+    if (e.key === "Enter" && clienteEmFoco >= 0) {
+      e.preventDefault();
+      selecionarCliente(clientesEncontrados[clienteEmFoco]);
+    }
+
+    if (e.key === "Escape") {
+      setMostrarClientes(false);
+      setClienteEmFoco(-1);
+    }
   }
 
   async function salvarDocumento(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
+    if (!clienteId) {
+      toast.warning("Selecione um cliente nos resultados da busca.");
+      return;
+    }
 
     const toastId = toast.loading(
       editando ? "Atualizando documento..." : "Enviando documento..."
@@ -317,6 +416,10 @@ export default function DocumentosPage() {
       setEditando(null);
       setNome("");
       setClienteId("");
+      setBuscaCliente("");
+      setClientesEncontrados([]);
+      setMostrarClientes(false);
+      setClienteEmFoco(-1);
       setTipo("ENVIADO_PARA_CLIENTE");
       setStatus("PENDENTE");
       setVencimento("");
@@ -507,7 +610,7 @@ export default function DocumentosPage() {
                       <th className="px-5 py-4">Documento</th>
                       <th className="px-5 py-4">Tipo</th>
                       <th className="px-5 py-4 text-center">Status</th>
-                      <th className="px-5 py-4">Vencimento</th>
+                      <th className="px-5 py-4">Data de envio</th>
                       <th className="px-5 py-4 text-center">Ações</th>
                     </tr>
                   </thead>
@@ -560,7 +663,7 @@ export default function DocumentosPage() {
                           </td>
 
                           <td className="px-5 py-4 text-gray-600">
-                            {formatarData(doc.vencimento)}
+                            {formatarData(doc.criadoEm)}
                           </td>
 
                           <td className="px-5 py-4">
@@ -568,29 +671,32 @@ export default function DocumentosPage() {
                               <button
                                 type="button"
                                 onClick={() => abrirEditar(doc)}
-                                className="flex items-center gap-1 rounded-lg bg-[#172E49]/10 px-3 py-2 text-xs font-bold text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
+                                aria-label="Editar documento"
+                                title="Editar"
+                                className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#172E49]/10 text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
                               >
-                                <Edit3 size={14} />
-                                Editar
+                                <Edit3 size={16} />
                               </button>
 
                               <button
                                 type="button"
                                 onClick={() => excluirDocumento(doc.id)}
-                                className="flex items-center gap-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-600 hover:text-white"
+                                aria-label="Excluir documento"
+                                title="Excluir"
+                                className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-600 transition hover:bg-red-600 hover:text-white"
                               >
-                                <Trash2 size={14} />
-                                Excluir
+                                <Trash2 size={16} />
                               </button>
 
                               <a
                                 href={linkArquivo(doc)}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="flex items-center gap-1 rounded-lg bg-green-50 px-3 py-2 text-xs font-bold text-green-700 transition hover:bg-green-600 hover:text-white"
+                                aria-label="Abrir documento"
+                                title="Abrir"
+                                className="flex h-9 w-9 items-center justify-center rounded-lg bg-green-50 text-green-700 transition hover:bg-green-600 hover:text-white"
                               >
-                                <Eye size={14} />
-                                Abrir
+                                <Eye size={16} />
                               </a>
                             </div>
                           </td>
@@ -696,20 +802,69 @@ export default function DocumentosPage() {
 
             <label className="text-sm font-bold text-gray-700">Cliente</label>
 
-            <select
-              value={clienteId}
-              onChange={(e) => setClienteId(e.target.value)}
-              className="mb-4 mt-2 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm outline-none transition focus:border-[#172E49]"
-              required
-            >
-              <option value="">Selecione o cliente</option>
+            <div className="relative mb-4 mt-2">
+              <Search
+                size={18}
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+              />
 
-              {clientes.map((cliente) => (
-                <option key={cliente.id} value={cliente.id}>
-                  {nomeCliente(cliente)}
-                </option>
-              ))}
-            </select>
+              <input
+                type="text"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={mostrarClientes}
+                aria-controls="resultados-clientes"
+                value={buscaCliente}
+                onChange={(e) => alterarBuscaCliente(e.target.value)}
+                onKeyDown={navegarResultadosCliente}
+                onFocus={() => setMostrarClientes(true)}
+                onBlur={() => {
+                  window.setTimeout(() => setMostrarClientes(false), 150);
+                }}
+                placeholder="Digite ao menos 2 caracteres para buscar"
+                autoComplete="off"
+                className="w-full rounded-xl border border-gray-200 bg-[#F5F7FA] py-3 pl-11 pr-4 text-sm outline-none transition focus:border-[#172E49]"
+                required
+              />
+
+              {mostrarClientes && buscaCliente.trim().length >= 2 && !clienteId && (
+                <div
+                  id="resultados-clientes"
+                  role="listbox"
+                  className="absolute z-20 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border border-gray-200 bg-white p-2 shadow-lg"
+                >
+                  {buscandoClientes ? (
+                    <p className="px-3 py-3 text-sm text-gray-500">
+                      Buscando clientes...
+                    </p>
+                  ) : clientesEncontrados.length === 0 ? (
+                    <p className="px-3 py-3 text-sm text-gray-500">
+                      Nenhum cliente encontrado.
+                    </p>
+                  ) : (
+                    clientesEncontrados.map((cliente) => (
+                      <button
+                        key={cliente.id}
+                        type="button"
+                        role="option"
+                        aria-selected={clienteEmFoco === clientesEncontrados.indexOf(cliente)}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => selecionarCliente(cliente)}
+                        className={`block w-full rounded-lg px-3 py-3 text-left text-sm font-semibold text-gray-700 transition hover:bg-[#172E49]/10 hover:text-[#172E49] focus:bg-[#172E49]/10 focus:outline-none ${
+                          clienteEmFoco === clientesEncontrados.indexOf(cliente)
+                            ? "bg-[#172E49]/10 text-[#172E49]"
+                            : ""
+                        }`}
+                      >
+                        {nomeCliente(cliente)}
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+
+              <input type="hidden" name="clienteId" value={clienteId} required />
+            </div>
 
             <label className="text-sm font-bold text-gray-700">
               Nome do documento

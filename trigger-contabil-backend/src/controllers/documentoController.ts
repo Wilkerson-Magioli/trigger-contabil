@@ -1,11 +1,12 @@
 import { Response } from 'express';
-import { TipoNotificacao } from '@prisma/client';
+import { TipoDocumento, TipoNotificacao } from '@prisma/client';
 
 import { prisma } from '../prisma';
 import { AuthRequest } from '../middlewares/authMiddleware';
 import { criarNotificacaoAutomatica } from '../services/notificacaoAutomaticaService';
+import { salvarArquivo } from '../services/storageService';
 
-function tipoDocumentoNormalizado(tipo?: string | null) {
+function tipoDocumentoNormalizado(tipo?: string | null): TipoDocumento {
   const tipoRecebido = String(tipo || '').trim().toUpperCase();
 
   if (
@@ -13,23 +14,23 @@ function tipoDocumentoNormalizado(tipo?: string | null) {
     tipoRecebido === 'CLIENTE' ||
     tipoRecebido === 'ENVIADO'
   ) {
-    return 'ENVIADO_PARA_CLIENTE';
+    return TipoDocumento.ENVIADO_PARA_CLIENTE;
   }
 
   if (
     tipoRecebido === 'ENVIADO_PELO_CLIENTE' ||
     tipoRecebido === 'CLIENTE_ENVIO'
   ) {
-    return 'ENVIADO_PELO_CLIENTE';
+    return TipoDocumento.ENVIADO_PELO_CLIENTE;
   }
 
-  return 'INTERNO';
+  return TipoDocumento.INTERNO;
 }
 
-function nomeArquivoSeguro(file?: Express.Multer.File) {
-  if (!file) return '';
-
-  return file.filename || file.path?.split(/[\\/]/).pop() || '';
+function vencimentoNormalizado(valor?: string | null) {
+  if (!valor) return null;
+  const data = new Date(`${valor}T12:00:00.000Z`);
+  return Number.isNaN(data.getTime()) ? null : data;
 }
 
 export async function criarDocumento(req: AuthRequest, res: Response) {
@@ -58,13 +59,15 @@ export async function criarDocumento(req: AuthRequest, res: Response) {
     console.log('TIPO RECEBIDO:', req.body.tipo);
     console.log('TIPO NORMALIZADO:', tipoDocumento);
 
-    const arquivo = nomeArquivoSeguro(file);
+    const arquivo = file ? await salvarArquivo(file) : '';
 
     const documento = await prisma.documento.create({
       data: {
         nome: req.body.nome || file?.originalname || 'Documento sem nome',
         arquivo,
+        tipo: tipoDocumento,
         status: req.body.status || 'PENDENTE',
+        vencimento: vencimentoNormalizado(req.body.vencimento),
         clienteId: cliente.id
       },
       include: {
@@ -169,12 +172,16 @@ export async function atualizarDocumento(req: AuthRequest, res: Response) {
 
     const clienteId = req.body.clienteId ? Number(req.body.clienteId) : undefined;
     const file = req.file;
-    const arquivo = nomeArquivoSeguro(file);
+    const arquivo = file ? await salvarArquivo(file) : '';
 
     const dadosAtualizacao: any = {};
 
     if (req.body.nome) dadosAtualizacao.nome = req.body.nome;
     if (req.body.status) dadosAtualizacao.status = req.body.status;
+    if (req.body.tipo) dadosAtualizacao.tipo = tipoDocumentoNormalizado(req.body.tipo);
+    if (Object.prototype.hasOwnProperty.call(req.body, 'vencimento')) {
+      dadosAtualizacao.vencimento = vencimentoNormalizado(req.body.vencimento);
+    }
     if (arquivo) dadosAtualizacao.arquivo = arquivo;
 
     if (clienteId && !Number.isNaN(clienteId)) {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 
 import { Sidebar } from '../../components/Sidebar';
 
@@ -79,9 +80,13 @@ function normalizarValor(
 }
 
 export default function FinanceiroPage() {
-  const [clientes, setClientes] = useState<
+  const [clientesEncontrados, setClientesEncontrados] = useState<
     Cliente[]
   >([]);
+
+  const [buscaCliente, setBuscaCliente] = useState('');
+  const [buscandoClientes, setBuscandoClientes] = useState(false);
+  const [mostrarClientes, setMostrarClientes] = useState(false);
 
   const [lancamentos, setLancamentos] =
     useState<Lancamento[]>([]);
@@ -144,11 +149,9 @@ export default function FinanceiroPage() {
     try {
       const [
         financeiroData,
-        clientesData,
         resumoData,
       ] = await Promise.all([
         apiRequest('/financeiro'),
-        apiRequest('/clientes'),
         apiRequest('/financeiro/resumo'),
       ]);
 
@@ -167,18 +170,11 @@ export default function FinanceiroPage() {
           : []
       );
 
-      setClientes(
-        Array.isArray(clientesData)
-          ? clientesData
-          : []
-      );
-
       setResumo(resumoData);
     } catch (error) {
       console.error(error);
 
       setLancamentos([]);
-      setClientes([]);
       setResumo(null);
     }
   }
@@ -186,6 +182,41 @@ export default function FinanceiroPage() {
   useEffect(() => {
     carregarDados();
   }, []);
+
+  useEffect(() => {
+    const termo = buscaCliente.trim();
+
+    if (!modalAberto || novoLancamento.clienteId || termo.length < 3) {
+      setClientesEncontrados([]);
+      setBuscandoClientes(false);
+      return;
+    }
+
+    let consultaAtiva = true;
+    const temporizador = window.setTimeout(async () => {
+      try {
+        setBuscandoClientes(true);
+        const resultado = await apiRequest(
+          `/clientes/busca?q=${encodeURIComponent(termo)}&limit=20`
+        );
+
+        if (consultaAtiva) {
+          setClientesEncontrados(Array.isArray(resultado) ? resultado : []);
+          setMostrarClientes(true);
+        }
+      } catch (error) {
+        console.error(error);
+        if (consultaAtiva) setClientesEncontrados([]);
+      } finally {
+        if (consultaAtiva) setBuscandoClientes(false);
+      }
+    }, 300);
+
+    return () => {
+      consultaAtiva = false;
+      window.clearTimeout(temporizador);
+    };
+  }, [buscaCliente, modalAberto, novoLancamento.clienteId]);
 
   function nomeCliente(cliente?: Cliente) {
     return (
@@ -280,6 +311,9 @@ export default function FinanceiroPage() {
         pagamento: '',
         status: 'A_RECEBER',
       });
+      setBuscaCliente('');
+      setClientesEncontrados([]);
+      setMostrarClientes(false);
 
       await carregarDados();
     } catch (error) {
@@ -538,9 +572,11 @@ export default function FinanceiroPage() {
                                 item.id
                               )
                             }
-                            className="rounded-xl bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-100"
+                            aria-label="Excluir lançamento"
+                            title="Excluir"
+                            className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-50 text-red-600 transition hover:bg-red-600 hover:text-white"
                           >
-                            Excluir
+                            <Trash2 size={16} />
                           </button>
                         </td>
                       </tr>
@@ -637,36 +673,60 @@ export default function FinanceiroPage() {
                     Cliente
                   </label>
 
-                  <select
-                    value={
-                      novoLancamento.clienteId
-                    }
-                    onChange={(e) =>
-                      setNovoLancamento({
-                        ...novoLancamento,
-                        clienteId:
-                          e.target.value,
-                      })
-                    }
-                    className="w-full rounded-2xl border border-gray-200 px-4 py-4 outline-none focus:border-[#172E49]"
-                  >
-                    <option value="">
-                      Selecione o cliente
-                    </option>
+                  <div className="relative">
+                    <input
+                      value={buscaCliente}
+                      role="combobox"
+                      aria-autocomplete="list"
+                      aria-expanded={mostrarClientes}
+                      aria-controls="clientes-financeiro"
+                      autoComplete="off"
+                      placeholder="Digite ao menos 3 caracteres"
+                      onFocus={() => setMostrarClientes(true)}
+                      onBlur={() => window.setTimeout(() => setMostrarClientes(false), 150)}
+                      onChange={(e) => {
+                        setBuscaCliente(e.target.value);
+                        setNovoLancamento({ ...novoLancamento, clienteId: '' });
+                        setMostrarClientes(true);
+                      }}
+                      className="w-full rounded-2xl border border-gray-200 px-4 py-4 outline-none focus:border-[#172E49]"
+                    />
 
-                    {clientes.map(
-                      (cliente) => (
-                        <option
-                          key={cliente.id}
-                          value={cliente.id}
-                        >
-                          {nomeCliente(
-                            cliente
-                          )}
-                        </option>
-                      )
+                    {mostrarClientes && buscaCliente.trim().length >= 3 && !novoLancamento.clienteId && (
+                      <div
+                        id="clientes-financeiro"
+                        role="listbox"
+                        className="absolute z-20 mt-2 max-h-64 w-full overflow-y-auto rounded-2xl border border-gray-200 bg-white p-2 shadow-lg"
+                      >
+                        {buscandoClientes ? (
+                          <p className="px-3 py-3 text-sm text-gray-500">Buscando clientes...</p>
+                        ) : clientesEncontrados.length === 0 ? (
+                          <p className="px-3 py-3 text-sm text-gray-500">Nenhum cliente encontrado.</p>
+                        ) : (
+                          clientesEncontrados.map((cliente) => (
+                            <button
+                              key={cliente.id}
+                              type="button"
+                              role="option"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => {
+                                setNovoLancamento({
+                                  ...novoLancamento,
+                                  clienteId: String(cliente.id),
+                                });
+                                setBuscaCliente(nomeCliente(cliente));
+                                setClientesEncontrados([]);
+                                setMostrarClientes(false);
+                              }}
+                              className="block w-full rounded-xl px-3 py-3 text-left text-sm font-semibold text-gray-700 hover:bg-[#172E49]/10 hover:text-[#172E49]"
+                            >
+                              {nomeCliente(cliente)}
+                            </button>
+                          ))
+                        )}
+                      </div>
                     )}
-                  </select>
+                  </div>
                 </div>
 
                 <div>

@@ -22,6 +22,7 @@ type Comunicado = {
   publico: string;
   status: string;
   criadoEm: string;
+  enviadoEm?: string | null;
 };
 
 function formatarData(data?: string) {
@@ -102,7 +103,7 @@ export default function PortalClienteComunicadosPage() {
     (item) => item.publico === "PESSOA_FISICA"
   ).length;
   const ultimaAtualizacao = comunicados[0]
-    ? formatarData(comunicados[0].criadoEm)
+    ? formatarData(comunicados[0].enviadoEm || comunicados[0].criadoEm)
     : "-";
 
   return (
@@ -283,7 +284,7 @@ export default function PortalClienteComunicadosPage() {
                       </h3>
 
                       <p className="mt-1 text-xs font-semibold text-gray-500">
-                        Publicado em {formatarData(item.criadoEm)}
+                        Enviado em {formatarData(item.enviadoEm || item.criadoEm)}
                       </p>
                     </div>
 

@@ -65,9 +65,10 @@ export async function listarFinanceiro(req: Request, res: Response) {
       include: {
         cliente: true
       },
-      orderBy: {
-        vencimento: 'asc'
-      }
+      orderBy: [
+        { criadoEm: 'desc' },
+        { id: 'desc' }
+      ]
     });
 
     return res.json(registros);

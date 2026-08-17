@@ -135,8 +135,11 @@ export default function ArquivosPage() {
 
   const [arquivoImportacao, setArquivoImportacao] = useState<File | null>(null);
   const [arquivoExportacao, setArquivoExportacao] = useState<File | null>(null);
-  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [clientesEncontrados, setClientesEncontrados] = useState<Cliente[]>([]);
   const [clienteSelecionado, setClienteSelecionado] = useState("");
+  const [buscaCliente, setBuscaCliente] = useState("");
+  const [buscandoClientes, setBuscandoClientes] = useState(false);
+  const [mostrarClientes, setMostrarClientes] = useState(false);
   const [historico, setHistorico] = useState<Historico[]>([]);
   const [busca, setBusca] = useState("");
 
@@ -147,21 +150,43 @@ export default function ArquivosPage() {
   }, [carregandoAuth]);
 
   async function carregarDados() {
-    await Promise.all([carregarClientes(), carregarHistorico()]);
+    await carregarHistorico();
   }
 
-  async function carregarClientes() {
-    try {
-      const resposta = await apiFetch("/clientes");
+  useEffect(() => {
+    const termo = buscaCliente.trim();
 
-      if (Array.isArray(resposta)) {
-        setClientes(resposta);
-      }
-    } catch (error) {
-      console.error("Erro ao carregar clientes:", error);
-      toast.error("Erro ao carregar clientes.");
+    if (clienteSelecionado || termo.length < 3) {
+      setClientesEncontrados([]);
+      setBuscandoClientes(false);
+      return;
     }
-  }
+
+    let consultaAtiva = true;
+    const temporizador = window.setTimeout(async () => {
+      try {
+        setBuscandoClientes(true);
+        const resultado = await apiFetch(
+          `/clientes/busca?q=${encodeURIComponent(termo)}&limit=20`
+        );
+
+        if (consultaAtiva) {
+          setClientesEncontrados(Array.isArray(resultado) ? resultado : []);
+          setMostrarClientes(true);
+        }
+      } catch (error) {
+        console.error("Erro ao pesquisar clientes:", error);
+        if (consultaAtiva) setClientesEncontrados([]);
+      } finally {
+        if (consultaAtiva) setBuscandoClientes(false);
+      }
+    }, 300);
+
+    return () => {
+      consultaAtiva = false;
+      window.clearTimeout(temporizador);
+    };
+  }, [buscaCliente, clienteSelecionado]);
 
   async function carregarHistorico() {
     try {
@@ -267,6 +292,9 @@ export default function ArquivosPage() {
 
       setArquivoExportacao(null);
       setClienteSelecionado("");
+      setBuscaCliente("");
+      setClientesEncontrados([]);
+      setMostrarClientes(false);
       await carregarHistorico();
 
       toast.success("Arquivo enviado para o cliente com sucesso.", {
@@ -467,19 +495,57 @@ export default function ArquivosPage() {
 
             <label className="text-sm font-bold text-gray-700">Cliente</label>
 
-            <select
-              value={clienteSelecionado}
-              onChange={(e) => setClienteSelecionado(e.target.value)}
-              className="mt-2 h-12 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 text-sm outline-none transition focus:border-[#172E49]"
-            >
-              <option value="">Selecione o cliente</option>
+            <div className="relative mt-2">
+              <input
+                value={buscaCliente}
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={mostrarClientes}
+                aria-controls="clientes-exportacao"
+                autoComplete="off"
+                placeholder="Digite ao menos 3 caracteres"
+                onFocus={() => setMostrarClientes(true)}
+                onBlur={() => window.setTimeout(() => setMostrarClientes(false), 150)}
+                onChange={(e) => {
+                  setBuscaCliente(e.target.value);
+                  setClienteSelecionado("");
+                  setMostrarClientes(true);
+                }}
+                className="h-12 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 text-sm outline-none transition focus:border-[#172E49]"
+              />
 
-              {clientes.map((cliente) => (
-                <option key={cliente.id} value={cliente.id}>
-                  {nomeCliente(cliente)}
-                </option>
-              ))}
-            </select>
+              {mostrarClientes && buscaCliente.trim().length >= 3 && !clienteSelecionado && (
+                <div
+                  id="clientes-exportacao"
+                  role="listbox"
+                  className="absolute z-20 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border border-gray-200 bg-white p-2 shadow-lg"
+                >
+                  {buscandoClientes ? (
+                    <p className="px-3 py-3 text-sm text-gray-500">Buscando clientes...</p>
+                  ) : clientesEncontrados.length === 0 ? (
+                    <p className="px-3 py-3 text-sm text-gray-500">Nenhum cliente encontrado.</p>
+                  ) : (
+                    clientesEncontrados.map((cliente) => (
+                      <button
+                        key={cliente.id}
+                        type="button"
+                        role="option"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          setClienteSelecionado(String(cliente.id));
+                          setBuscaCliente(nomeCliente(cliente));
+                          setClientesEncontrados([]);
+                          setMostrarClientes(false);
+                        }}
+                        className="block w-full rounded-lg px-3 py-3 text-left text-sm font-semibold text-gray-700 hover:bg-[#172E49]/10 hover:text-[#172E49]"
+                      >
+                        {nomeCliente(cliente)}
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
 
             <div
               onClick={() => inputExportacaoRef.current?.click()}
@@ -611,19 +677,21 @@ export default function ArquivosPage() {
                           <button
                             type="button"
                             onClick={() => abrirArquivo(item)}
-                            className="flex items-center gap-1 rounded-lg bg-[#172E49]/10 px-3 py-2 text-xs font-bold text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
+                            aria-label="Abrir arquivo"
+                            title="Abrir"
+                            className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#172E49]/10 text-[#172E49] transition hover:bg-[#172E49] hover:text-white"
                           >
-                            <Eye size={14} />
-                            Ver
+                            <Eye size={16} />
                           </button>
 
                           <button
                             type="button"
                             onClick={() => excluirHistorico(item.id)}
-                            className="flex items-center gap-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-600 hover:text-white"
+                            aria-label="Excluir arquivo"
+                            title="Excluir"
+                            className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-600 transition hover:bg-red-600 hover:text-white"
                           >
-                            <Trash2 size={14} />
-                            Excluir
+                            <Trash2 size={16} />
                           </button>
                         </div>
                       </td>

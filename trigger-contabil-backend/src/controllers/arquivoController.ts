@@ -1,9 +1,10 @@
 import { Response } from 'express';
-import { TipoNotificacao } from '@prisma/client';
+import { TipoDocumento, TipoNotificacao } from '@prisma/client';
 
 import { prisma } from '../prisma';
 import { AuthRequest } from '../middlewares/authMiddleware';
 import { criarNotificacaoAutomatica } from '../services/notificacaoAutomaticaService';
+import { salvarArquivo } from '../services/storageService';
 
 export async function importarArquivo(req: AuthRequest, res: Response) {
   try {
@@ -13,10 +14,12 @@ export async function importarArquivo(req: AuthRequest, res: Response) {
       return res.status(400).json({ erro: 'Arquivo não enviado.' });
     }
 
+    const caminho = await salvarArquivo(file);
+
     const importacao = await prisma.importacao.create({
       data: {
         nomeArquivo: file.originalname,
-        caminho: file.path,
+        caminho,
         tipo: 'OUTROS',
         status: 'CONCLUIDO',
         origem: 'IMPORTACAO',
@@ -91,10 +94,13 @@ export async function enviarArquivoParaCliente(
       return res.status(404).json({ erro: 'Cliente não encontrado.' });
     }
 
+    const caminho = await salvarArquivo(file);
+
     const documento = await prisma.documento.create({
       data: {
         nome: req.body.nome || file.originalname,
-        arquivo: file.path,
+        arquivo: caminho,
+        tipo: TipoDocumento.ENVIADO_PARA_CLIENTE,
         status: 'PENDENTE',
         clienteId: cliente.id
       }
@@ -103,7 +109,7 @@ export async function enviarArquivoParaCliente(
     const importacao = await prisma.importacao.create({
       data: {
         nomeArquivo: file.originalname,
-        caminho: file.path,
+        caminho,
         tipo: 'OUTROS',
         status: 'CONCLUIDO',
         origem: 'EXPORTACAO',

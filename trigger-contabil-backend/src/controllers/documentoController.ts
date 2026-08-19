@@ -1,37 +1,14 @@
 import { Response } from 'express';
-import { TipoDocumento, TipoNotificacao } from '@prisma/client';
+import { Prisma, TipoNotificacao } from '@prisma/client';
 
 import { prisma } from '../prisma';
 import { AuthRequest } from '../middlewares/authMiddleware';
 import { criarNotificacaoAutomatica } from '../services/notificacaoAutomaticaService';
 import { salvarArquivo } from '../services/storageService';
-
-function tipoDocumentoNormalizado(tipo?: string | null): TipoDocumento {
-  const tipoRecebido = String(tipo || '').trim().toUpperCase();
-
-  if (
-    tipoRecebido === 'ENVIADO_PARA_CLIENTE' ||
-    tipoRecebido === 'CLIENTE' ||
-    tipoRecebido === 'ENVIADO'
-  ) {
-    return TipoDocumento.ENVIADO_PARA_CLIENTE;
-  }
-
-  if (
-    tipoRecebido === 'ENVIADO_PELO_CLIENTE' ||
-    tipoRecebido === 'CLIENTE_ENVIO'
-  ) {
-    return TipoDocumento.ENVIADO_PELO_CLIENTE;
-  }
-
-  return TipoDocumento.INTERNO;
-}
-
-function vencimentoNormalizado(valor?: string | null) {
-  if (!valor) return null;
-  const data = new Date(`${valor}T12:00:00.000Z`);
-  return Number.isNaN(data.getTime()) ? null : data;
-}
+import {
+  normalizarTipoDocumento,
+  normalizarVencimento
+} from '../utils/documento';
 
 export async function criarDocumento(req: AuthRequest, res: Response) {
   try {
@@ -54,10 +31,7 @@ export async function criarDocumento(req: AuthRequest, res: Response) {
       });
     }
 
-    const tipoDocumento = tipoDocumentoNormalizado(req.body.tipo);
-
-    console.log('TIPO RECEBIDO:', req.body.tipo);
-    console.log('TIPO NORMALIZADO:', tipoDocumento);
+    const tipoDocumento = normalizarTipoDocumento(req.body.tipo);
 
     const arquivo = file ? await salvarArquivo(file) : '';
 
@@ -67,7 +41,7 @@ export async function criarDocumento(req: AuthRequest, res: Response) {
         arquivo,
         tipo: tipoDocumento,
         status: req.body.status || 'PENDENTE',
-        vencimento: vencimentoNormalizado(req.body.vencimento),
+        vencimento: normalizarVencimento(req.body.vencimento),
         clienteId: cliente.id
       },
       include: {
@@ -174,13 +148,13 @@ export async function atualizarDocumento(req: AuthRequest, res: Response) {
     const file = req.file;
     const arquivo = file ? await salvarArquivo(file) : '';
 
-    const dadosAtualizacao: any = {};
+    const dadosAtualizacao: Prisma.DocumentoUpdateInput = {};
 
     if (req.body.nome) dadosAtualizacao.nome = req.body.nome;
     if (req.body.status) dadosAtualizacao.status = req.body.status;
-    if (req.body.tipo) dadosAtualizacao.tipo = tipoDocumentoNormalizado(req.body.tipo);
+    if (req.body.tipo) dadosAtualizacao.tipo = normalizarTipoDocumento(req.body.tipo);
     if (Object.prototype.hasOwnProperty.call(req.body, 'vencimento')) {
-      dadosAtualizacao.vencimento = vencimentoNormalizado(req.body.vencimento);
+      dadosAtualizacao.vencimento = normalizarVencimento(req.body.vencimento);
     }
     if (arquivo) dadosAtualizacao.arquivo = arquivo;
 

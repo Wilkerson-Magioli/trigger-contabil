@@ -4,6 +4,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 
 import { Sidebar } from '../../components/Sidebar';
+import { apiFetch } from '../../services/api';
+import {
+  ATRASO_BUSCA_MS,
+  TAMANHO_MINIMO_BUSCA_CLIENTE,
+} from '../../config/ui';
+import { ClienteResumo as Cliente, nomeCliente } from '../../types/api';
 
 import {
   BarChart,
@@ -14,13 +20,6 @@ import {
   ResponsiveContainer,
   Cell,
 } from 'recharts';
-
-type Cliente = {
-  id: number;
-  nome?: string;
-  razaoSocial?: string;
-  nomeFantasia?: string;
-};
 
 type StatusFinanceiro =
   | 'RECEBIDO'
@@ -48,10 +47,6 @@ type ResumoFinanceiro = {
     valor: number;
   }[];
 };
-
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ||
-  'http://localhost:3000';
 
 function normalizarValor(
   valor: number | string | null | undefined
@@ -110,49 +105,14 @@ export default function FinanceiroPage() {
       status: 'A_RECEBER' as StatusFinanceiro,
     });
 
-  function getToken() {
-    return localStorage.getItem('token');
-  }
-
-  async function apiRequest(
-    endpoint: string,
-    options: RequestInit = {}
-  ) {
-    const response = await fetch(
-      `${API_URL}${endpoint}`,
-      {
-        ...options,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${getToken()}`,
-          ...(options.headers || {}),
-        },
-      }
-    );
-
-    if (!response.ok) {
-      const erro = await response
-        .json()
-        .catch(() => null);
-
-      throw new Error(
-        erro?.message ||
-          erro?.erro ||
-          'Erro na API'
-      );
-    }
-
-    return response.json();
-  }
-
   async function carregarDados() {
     try {
       const [
         financeiroData,
         resumoData,
       ] = await Promise.all([
-        apiRequest('/financeiro'),
-        apiRequest('/financeiro/resumo'),
+        apiFetch('/financeiro'),
+        apiFetch('/financeiro/resumo'),
       ]);
 
       const listaFinanceiro = Array.isArray(
@@ -186,7 +146,11 @@ export default function FinanceiroPage() {
   useEffect(() => {
     const termo = buscaCliente.trim();
 
-    if (!modalAberto || novoLancamento.clienteId || termo.length < 3) {
+    if (
+      !modalAberto ||
+      novoLancamento.clienteId ||
+      termo.length < TAMANHO_MINIMO_BUSCA_CLIENTE
+    ) {
       setClientesEncontrados([]);
       setBuscandoClientes(false);
       return;
@@ -196,7 +160,7 @@ export default function FinanceiroPage() {
     const temporizador = window.setTimeout(async () => {
       try {
         setBuscandoClientes(true);
-        const resultado = await apiRequest(
+        const resultado = await apiFetch(
           `/clientes/busca?q=${encodeURIComponent(termo)}&limit=20`
         );
 
@@ -210,22 +174,13 @@ export default function FinanceiroPage() {
       } finally {
         if (consultaAtiva) setBuscandoClientes(false);
       }
-    }, 300);
+    }, ATRASO_BUSCA_MS);
 
     return () => {
       consultaAtiva = false;
       window.clearTimeout(temporizador);
     };
   }, [buscaCliente, modalAberto, novoLancamento.clienteId]);
-
-  function nomeCliente(cliente?: Cliente) {
-    return (
-      cliente?.nomeFantasia ||
-      cliente?.razaoSocial ||
-      cliente?.nome ||
-      'Não definido'
-    );
-  }
 
   const lancamentosFiltrados = useMemo(() => {
     return lancamentos.filter((item) => {
@@ -278,7 +233,7 @@ export default function FinanceiroPage() {
 
   async function criarLancamento() {
     try {
-      await apiRequest('/financeiro', {
+      await apiFetch('/financeiro', {
         method: 'POST',
         body: JSON.stringify({
           clienteId: Number(
@@ -335,7 +290,7 @@ export default function FinanceiroPage() {
     }
 
     try {
-      await apiRequest(`/financeiro/${id}`, {
+      await apiFetch(`/financeiro/${id}`, {
         method: 'DELETE',
       });
 

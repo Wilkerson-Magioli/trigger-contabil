@@ -41,6 +41,31 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
   return data;
 }
 
+export function apiUrl(endpoint: string) {
+  const caminho = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  return `${API_URL}${caminho}`;
+}
+
+export function urlArquivo(caminho?: string | null) {
+  if (!caminho) return "#";
+
+  const caminhoNormalizado = caminho.replaceAll("\\", "/");
+  const marcadorUploads = caminhoNormalizado.lastIndexOf("uploads/");
+  const chave =
+    marcadorUploads >= 0
+      ? caminhoNormalizado.slice(marcadorUploads + "uploads/".length)
+      : caminhoNormalizado.split("/").pop();
+
+  if (!chave) return "#";
+
+  const chaveCodificada = chave
+    .split("/")
+    .map((parte) => encodeURIComponent(parte))
+    .join("/");
+
+  return apiUrl(`/uploads/${chaveCodificada}`);
+}
+
 export function salvarToken(token: string) {
   if (typeof window === "undefined") return;
   localStorage.setItem("token", token);

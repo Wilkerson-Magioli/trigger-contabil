@@ -3,6 +3,11 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import {
+  buscarUsuario,
+  removerToken,
+  removerUsuario,
+} from "../services/api";
 
 const menu = [
   { href: "/portal-cliente/dashboard", label: "Dashboard" },
@@ -19,20 +24,16 @@ export function PortalClienteSidebar() {
   const [nomeCliente, setNomeCliente] = useState("Cliente");
 
   useEffect(() => {
-    const usuarioSalvo = localStorage.getItem("usuario");
+    const usuario = buscarUsuario();
 
-    if (usuarioSalvo) {
-      const usuario = JSON.parse(usuarioSalvo);
-
-      if (usuario?.nome) {
-        setNomeCliente(usuario.nome);
-      }
+    if (usuario?.nome) {
+      setNomeCliente(usuario.nome);
     }
   }, []);
 
   function sair() {
-    localStorage.removeItem("token");
-    localStorage.removeItem("usuario");
+    removerToken();
+    removerUsuario();
     router.push("/login");
   }
 

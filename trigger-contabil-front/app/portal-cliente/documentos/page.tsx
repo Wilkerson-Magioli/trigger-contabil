@@ -26,10 +26,7 @@ import { toast } from "sonner";
 
 import { PortalClienteSidebar } from "../../../components/PortalClienteSidebar";
 import { Header } from "../../../components/Header";
-import { apiFetch } from "../../../services/api";
-
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
+import { apiFetch, urlArquivo } from "../../../services/api";
 
 type Documento = {
   id: number;
@@ -87,16 +84,9 @@ function montarLinkArquivo(documento: Documento) {
     return "#";
   }
 
-  if (arquivoSalvo.startsWith("http")) {
-    return arquivoSalvo;
-  }
-
-  const caminhoNormalizado = arquivoSalvo.replaceAll("\\", "/");
-
-  const nomeArquivo =
-    caminhoNormalizado.split("/").pop() || caminhoNormalizado;
-
-  return `${API_URL}/uploads/${nomeArquivo}`;
+  return arquivoSalvo.startsWith("http")
+    ? arquivoSalvo
+    : urlArquivo(arquivoSalvo);
 }
 
 export default function PortalClienteDocumentosPage() {

@@ -35,8 +35,6 @@ type Notificacao = {
   criadoEm: string;
 };
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
-
 const tiposEnvio = [
   "Extrato bancário",
   "Folha de pagamento",
@@ -99,33 +97,14 @@ export default function PortalClienteDashboardPage() {
     const toastId = toast.loading("Enviando documento ao escritório...");
 
     try {
-      const token = localStorage.getItem("token");
-
-      if (!token) {
-        toast.error("Token não encontrado. Faça login novamente.", {
-          id: toastId,
-        });
-        return;
-      }
-
       const formData = new FormData();
       formData.append("nome", tipo);
       formData.append("arquivo", arquivo);
 
-      const resposta = await fetch(
-        `${API_URL}/portal-cliente/documentos/enviar`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          body: formData,
-        }
-      );
-
-      if (!resposta.ok) {
-        throw new Error("Erro ao enviar documento.");
-      }
+      await apiFetch("/portal-cliente/documentos/enviar", {
+        method: "POST",
+        body: formData,
+      });
 
       toast.success("Documento enviado ao escritório com sucesso.", {
         id: toastId,

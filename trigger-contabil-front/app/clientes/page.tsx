@@ -30,8 +30,6 @@ export type Cliente = {
   status: "Ativo" | "Inativo";
 };
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
-
 function limparCnpj(cnpj: string) {
   return cnpj.replace(/\D/g, "");
 }
@@ -118,12 +116,7 @@ export default function ClientesPage() {
     const toastId = toast.loading("Consultando CNPJ...");
 
     try {
-      const resposta = await fetch(`${API_URL}/clientes/cnpj/${cnpjLimpo}`);
-      const data = await resposta.json();
-
-      if (!resposta.ok) {
-        throw new Error(data?.erro || "Erro ao consultar CNPJ.");
-      }
+      const data = await apiFetch(`/clientes/cnpj/${cnpjLimpo}`);
 
       setNome(data.razaoSocial || data.nome || data.nomeFantasia || "");
       setRegime(data.regime || data.porte || "Empresa");

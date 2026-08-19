@@ -33,16 +33,15 @@ import { toast } from "sonner";
 
 import { Sidebar } from "../../components/Sidebar";
 import { Header } from "../../components/Header";
-import { apiFetch } from "../../services/api";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
-
-type Cliente = {
-  id: number;
-  nome?: string;
-  razaoSocial?: string;
-  nomeFantasia?: string;
-};
+import { apiFetch, urlArquivo } from "../../services/api";
+import {
+  ATRASO_BUSCA_MS,
+  TAMANHO_MINIMO_BUSCA_CLIENTE,
+} from "../../config/ui";
+import {
+  ClienteResumo as Cliente,
+  nomeCliente as obterNomeCliente,
+} from "../../types/api";
 
 type Documento = {
   id: number;
@@ -99,7 +98,11 @@ export default function DocumentosPage() {
   useEffect(() => {
     const termo = buscaCliente.trim();
 
-    if (!mostrarFormulario || clienteId || termo.length < 2) {
+    if (
+      !mostrarFormulario ||
+      clienteId ||
+      termo.length < TAMANHO_MINIMO_BUSCA_CLIENTE
+    ) {
       setClientesEncontrados([]);
       setBuscandoClientes(false);
       return;
@@ -132,7 +135,7 @@ export default function DocumentosPage() {
           setBuscandoClientes(false);
         }
       }
-    }, 300);
+    }, ATRASO_BUSCA_MS);
 
     return () => {
       consultaAtiva = false;
@@ -247,12 +250,7 @@ export default function DocumentosPage() {
   ];
 
   function nomeCliente(cliente?: Cliente | null, clienteId?: number) {
-    return (
-      cliente?.nome ||
-      cliente?.razaoSocial ||
-      cliente?.nomeFantasia ||
-      `Cliente ${clienteId || ""}`
-    );
+    return obterNomeCliente(cliente, `Cliente ${clienteId || ""}`);
   }
 
   function abrirNovoDocumento() {
@@ -370,7 +368,6 @@ export default function DocumentosPage() {
           }),
         });
       } else {
-        const token = localStorage.getItem("token");
         const formData = new FormData();
 
         formData.append("nome", nome);
@@ -387,22 +384,13 @@ export default function DocumentosPage() {
         }
 
         const endpoint = editando
-          ? `${API_URL}/documentos/${editando.id}`
-          : `${API_URL}/documentos`;
+          ? `/documentos/${editando.id}`
+          : "/documentos";
 
-        const response = await fetch(endpoint, {
+        await apiFetch(endpoint, {
           method: editando ? "PUT" : "POST",
-          headers: {
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
           body: formData,
         });
-
-        const data = await response.json().catch(() => null);
-
-        if (!response.ok) {
-          throw new Error(data?.erro || "Erro ao salvar documento.");
-        }
       }
 
       toast.success(
@@ -489,24 +477,7 @@ export default function DocumentosPage() {
   }
 
   function linkArquivo(documento: Documento) {
-    const caminho = documento.caminho || documento.arquivo || "";
-
-    if (!caminho) return "#";
-
-    const caminhoNormalizado = caminho.replaceAll("\\", "/");
-
-    const arquivoFinal = caminhoNormalizado.includes("/uploads/")
-      ? caminhoNormalizado.split("/uploads/").pop()
-      : caminhoNormalizado.includes("uploads/")
-      ? caminhoNormalizado.split("uploads/").pop()
-      : caminhoNormalizado.split("/").pop();
-
-    if (!arquivoFinal) return "#";
-
-    return `${API_URL}/uploads/${arquivoFinal
-      .split("/")
-      .map((parte) => encodeURIComponent(parte))
-      .join("/")}`;
+    return urlArquivo(documento.caminho || documento.arquivo);
   }
 
   const documentosFiltrados = documentos.filter((doc) => {

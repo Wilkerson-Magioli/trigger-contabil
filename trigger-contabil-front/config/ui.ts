@@ -1,0 +1,2 @@
+export const TAMANHO_MINIMO_BUSCA_CLIENTE = 3;
+export const ATRASO_BUSCA_MS = 300;

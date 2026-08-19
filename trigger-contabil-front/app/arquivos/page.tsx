@@ -18,11 +18,17 @@ import { toast } from "sonner";
 
 import { Sidebar } from "../../components/Sidebar";
 import { Header } from "../../components/Header";
-import { apiFetch } from "../../services/api";
+import { apiFetch, urlArquivo } from "../../services/api";
 import { useAuth } from "../../hooks/useAuth";
 import { AuthLoading } from "@/components/AuthLoading";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
+import {
+  ATRASO_BUSCA_MS,
+  TAMANHO_MINIMO_BUSCA_CLIENTE,
+} from "../../config/ui";
+import {
+  ClienteResumo as Cliente,
+  nomeCliente as obterNomeCliente,
+} from "../../types/api";
 
 type Historico = {
   id: string;
@@ -32,13 +38,6 @@ type Historico = {
   data: string;
   status: "Concluído" | "Processando" | "Erro";
   url?: string;
-};
-
-type Cliente = {
-  id: number;
-  nome?: string;
-  razaoSocial?: string;
-  nomeFantasia?: string;
 };
 
 type ImportacaoApi = {
@@ -59,21 +58,11 @@ function corStatus(status: Historico["status"]) {
 }
 
 function nomeCliente(cliente: Cliente) {
-  return (
-    cliente.nome ||
-    cliente.razaoSocial ||
-    cliente.nomeFantasia ||
-    `Cliente ${cliente.id}`
-  );
+  return obterNomeCliente(cliente, `Cliente ${cliente.id}`);
 }
 
 function nomeClienteHistorico(cliente?: Cliente | null) {
-  return (
-    cliente?.nome ||
-    cliente?.razaoSocial ||
-    cliente?.nomeFantasia ||
-    "-"
-  );
+  return obterNomeCliente(cliente, "-");
 }
 
 function extrairNomeArquivo(caminho?: string | null) {
@@ -86,7 +75,7 @@ function montarUrlArquivo(caminho?: string | null, nomeArquivo?: string | null) 
 
   if (!arquivoFinal) return undefined;
 
-  return `${API_URL}/uploads/${arquivoFinal}`;
+  return urlArquivo(arquivoFinal);
 }
 
 function formatarStatus(status?: string | null): Historico["status"] {
@@ -156,7 +145,10 @@ export default function ArquivosPage() {
   useEffect(() => {
     const termo = buscaCliente.trim();
 
-    if (clienteSelecionado || termo.length < 3) {
+    if (
+      clienteSelecionado ||
+      termo.length < TAMANHO_MINIMO_BUSCA_CLIENTE
+    ) {
       setClientesEncontrados([]);
       setBuscandoClientes(false);
       return;
@@ -180,7 +172,7 @@ export default function ArquivosPage() {
       } finally {
         if (consultaAtiva) setBuscandoClientes(false);
       }
-    }, 300);
+    }, ATRASO_BUSCA_MS);
 
     return () => {
       consultaAtiva = false;

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { removerToken, removerUsuario } from "../services/api";
 
 const menu = [
   { href: "/dashboard", label: "Dashboard" },
@@ -19,8 +20,8 @@ export function Sidebar() {
   const router = useRouter();
 
   function sair() {
-    localStorage.removeItem("token");
-    localStorage.removeItem("usuario");
+    removerToken();
+    removerUsuario();
     router.push("/login");
   }
 

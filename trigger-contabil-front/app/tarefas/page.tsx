@@ -3,16 +3,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Edit3, Trash2 } from 'lucide-react';
 import { Sidebar } from '../../components/Sidebar';
+import { apiFetch } from '../../services/api';
+import {
+  ATRASO_BUSCA_MS,
+  TAMANHO_MINIMO_BUSCA_CLIENTE,
+} from '../../config/ui';
+import { ClienteResumo as Cliente, nomeCliente } from '../../types/api';
 
 type StatusTarefa = 'A_FAZER' | 'EM_ANDAMENTO' | 'CONCLUIDO';
 type Prioridade = 'BAIXA' | 'MEDIA' | 'ALTA';
-
-type Cliente = {
-  id: number;
-  nome?: string;
-  razaoSocial?: string;
-  nomeFantasia?: string;
-};
 
 type Funcionario = {
   id: number;
@@ -29,8 +28,6 @@ type Tarefa = {
   cliente?: Cliente;
   responsavel?: Funcionario;
 };
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
 export default function TarefasPage() {
   const [tarefas, setTarefas] = useState<Tarefa[]>([]);
@@ -60,31 +57,9 @@ export default function TarefasPage() {
     responsavelId: '',
   });
 
-  function getToken() {
-    return localStorage.getItem('token');
-  }
-
-  async function apiRequest(endpoint: string, options: RequestInit = {}) {
-    const response = await fetch(`${API_URL}${endpoint}`, {
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${getToken()}`,
-        ...(options.headers || {}),
-      },
-    });
-
-    if (!response.ok) {
-      const erro = await response.json().catch(() => null);
-      throw new Error(erro?.message || erro?.erro || 'Erro na API');
-    }
-
-    return response.json();
-  }
-
   async function carregarDados() {
     try {
-      const tarefasData = await apiRequest('/tarefas/kanban');
+      const tarefasData = await apiFetch('/tarefas/kanban');
 
       const tarefasNormalizadas: Tarefa[] = Array.isArray(tarefasData)
         ? tarefasData
@@ -98,7 +73,7 @@ export default function TarefasPage() {
       let funcionariosData: Funcionario[] = [];
 
       try {
-        const respostaFuncionarios = await apiRequest('/usuarios/funcionarios');
+        const respostaFuncionarios = await apiFetch('/usuarios/funcionarios');
 
         funcionariosData = Array.isArray(respostaFuncionarios)
           ? respostaFuncionarios
@@ -138,7 +113,11 @@ export default function TarefasPage() {
   useEffect(() => {
     const termo = buscaCliente.trim();
 
-    if (!modalCriarAberto || novaTarefa.clienteId || termo.length < 3) {
+    if (
+      !modalCriarAberto ||
+      novaTarefa.clienteId ||
+      termo.length < TAMANHO_MINIMO_BUSCA_CLIENTE
+    ) {
       setClientesEncontrados([]);
       setBuscandoClientes(false);
       return;
@@ -148,7 +127,7 @@ export default function TarefasPage() {
     const temporizador = window.setTimeout(async () => {
       try {
         setBuscandoClientes(true);
-        const resultado = await apiRequest(
+        const resultado = await apiFetch(
           `/clientes/busca?q=${encodeURIComponent(termo)}&limit=20`
         );
 
@@ -162,22 +141,13 @@ export default function TarefasPage() {
       } finally {
         if (consultaAtiva) setBuscandoClientes(false);
       }
-    }, 300);
+    }, ATRASO_BUSCA_MS);
 
     return () => {
       consultaAtiva = false;
       window.clearTimeout(temporizador);
     };
   }, [buscaCliente, modalCriarAberto, novaTarefa.clienteId]);
-
-  function nomeCliente(cliente?: Cliente) {
-    return (
-      cliente?.nomeFantasia ||
-      cliente?.razaoSocial ||
-      cliente?.nome ||
-      'Não definido'
-    );
-  }
 
   function prioridadeClass(prioridade: Prioridade) {
     if (prioridade === 'ALTA') return 'bg-red-100 text-red-700 border-red-200';
@@ -212,7 +182,7 @@ export default function TarefasPage() {
     }
 
     try {
-      await apiRequest('/tarefas', {
+      await apiFetch('/tarefas', {
         method: 'POST',
         body: JSON.stringify({
           titulo: novaTarefa.titulo,
@@ -248,7 +218,7 @@ export default function TarefasPage() {
 
   async function atualizarStatus(id: number, status: StatusTarefa) {
     try {
-      await apiRequest(`/tarefas/${id}`, {
+      await apiFetch(`/tarefas/${id}`, {
         method: 'PUT',
         body: JSON.stringify({ status }),
       });
@@ -270,7 +240,7 @@ export default function TarefasPage() {
     if (!confirmar) return;
 
     try {
-      await apiRequest(`/tarefas/${id}`, {
+      await apiFetch(`/tarefas/${id}`, {
         method: 'DELETE',
       });
 
@@ -300,7 +270,7 @@ export default function TarefasPage() {
     if (!tarefaEditando) return;
 
     try {
-      await apiRequest(`/tarefas/${tarefaEditando.id}`, {
+      await apiFetch(`/tarefas/${tarefaEditando.id}`, {
         method: 'PUT',
         body: JSON.stringify({
           prioridade: edicaoTarefa.prioridade,
@@ -382,24 +352,36 @@ export default function TarefasPage() {
             titulo="Total de tarefas"
             valor={total}
             descricao="Quantidade geral cadastrada"
+            fundo="bg-blue-50"
+            borda="border-blue-100"
+            texto="text-blue-700"
           />
 
           <CardResumo
             titulo="A fazer"
             valor={aFazer}
             descricao="Demandas ainda não iniciadas"
+            fundo="bg-red-50"
+            borda="border-red-100"
+            texto="text-red-700"
           />
 
           <CardResumo
             titulo="Em andamento"
             valor={emAndamento}
             descricao="Tarefas em execução"
+            fundo="bg-yellow-50"
+            borda="border-yellow-100"
+            texto="text-yellow-700"
           />
 
           <CardResumo
             titulo="Concluídas"
             valor={concluidas}
             descricao="Tarefas finalizadas"
+            fundo="bg-green-50"
+            borda="border-green-100"
+            texto="text-green-700"
           />
         </section>
 
@@ -813,18 +795,24 @@ function CardResumo({
   titulo,
   valor,
   descricao,
+  fundo,
+  borda,
+  texto,
 }: {
   titulo: string;
   valor: number;
   descricao: string;
+  fundo: string;
+  borda: string;
+  texto: string;
 }) {
   return (
-    <div className="rounded-2xl bg-white p-5 shadow-sm">
-      <p className="text-sm text-gray-500">{titulo}</p>
+    <div className={`rounded-2xl border p-5 shadow-sm ${fundo} ${borda}`}>
+      <p className={`text-sm font-medium ${texto}`}>{titulo}</p>
 
-      <h3 className="mt-2 text-3xl font-bold text-[#172E49]">{valor}</h3>
+      <h3 className={`mt-2 text-3xl font-bold ${texto}`}>{valor}</h3>
 
-      <p className="mt-3 text-xs text-gray-400">{descricao}</p>
+      <p className={`mt-3 text-xs ${texto} opacity-70`}>{descricao}</p>
     </div>
   );
 }

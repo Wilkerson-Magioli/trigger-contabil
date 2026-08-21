@@ -8,9 +8,11 @@ import {
   TipoAcesso,
   UsuarioLogado,
 } from "../services/api";
+import { Permissao, temPermissao } from "../services/permissions";
 
 type UseAuthOptions = {
   perfilPermitido?: TipoAcesso;
+  permissao?: Permissao;
 };
 
 export function useAuth(options?: UseAuthOptions) {
@@ -29,6 +31,15 @@ export function useAuth(options?: UseAuthOptions) {
     }
 
     if (
+      options?.permissao &&
+      usuarioSalvo.tipoAcesso === "FUNCIONARIO" &&
+      !temPermissao(usuarioSalvo.nivelAcesso, options.permissao)
+    ) {
+      router.replace("/dashboard");
+      return;
+    }
+
+    if (
       options?.perfilPermitido &&
       usuarioSalvo.tipoAcesso !== options.perfilPermitido
     ) {
@@ -43,7 +54,7 @@ export function useAuth(options?: UseAuthOptions) {
 
     setUsuario(usuarioSalvo);
     setCarregandoAuth(false);
-  }, [router, options?.perfilPermitido]);
+  }, [router, options?.perfilPermitido, options?.permissao]);
 
   return {
     usuario,

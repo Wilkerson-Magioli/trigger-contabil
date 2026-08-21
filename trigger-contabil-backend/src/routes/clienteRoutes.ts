@@ -1,8 +1,7 @@
 import { Router } from 'express';
-import { TipoAcesso } from '@prisma/client';
-
 import { authMiddleware } from '../middlewares/authMiddleware';
-import { allowAccess } from '../middlewares/accessMiddleware';
+import { requirePermission } from '../middlewares/accessMiddleware';
+import { Permissao } from '../config/permissions';
 
 import {
   consultarDadosCnpj,
@@ -31,7 +30,7 @@ router.get(
 router.use(authMiddleware);
 
 router.use(
-  allowAccess(TipoAcesso.FUNCIONARIO)
+  requirePermission(Permissao.CLIENTES)
 );
 
 router.post(

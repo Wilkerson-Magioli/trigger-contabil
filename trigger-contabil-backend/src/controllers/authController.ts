@@ -3,7 +3,8 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import {
   TipoAcesso,
-  StatusCliente
+  StatusCliente,
+  NivelAcesso
 } from '@prisma/client';
 
 import { prisma } from '../prisma';
@@ -47,7 +48,11 @@ export async function criarConta(req: Request, res: Response) {
               : undefined,
           email: dados.email,
           senha: senhaHash,
-          tipoAcesso: dados.tipoAcesso
+          tipoAcesso: dados.tipoAcesso,
+          nivelAcesso:
+            dados.tipoAcesso === TipoAcesso.FUNCIONARIO
+              ? NivelAcesso.ASSISTENTE
+              : null
         }
       });
 
@@ -165,7 +170,8 @@ export async function login(req: Request, res: Response) {
       {
         id: usuario.id,
         email: usuario.email,
-        tipoAcesso: usuario.tipoAcesso
+        tipoAcesso: usuario.tipoAcesso,
+        nivelAcesso: usuario.nivelAcesso
       },
       process.env.JWT_SECRET as string,
       {
@@ -180,7 +186,8 @@ export async function login(req: Request, res: Response) {
         id: usuario.id,
         nome: usuario.nome,
         email: usuario.email,
-        tipoAcesso: usuario.tipoAcesso
+        tipoAcesso: usuario.tipoAcesso,
+        nivelAcesso: usuario.nivelAcesso
       }
     });
   } catch (error) {

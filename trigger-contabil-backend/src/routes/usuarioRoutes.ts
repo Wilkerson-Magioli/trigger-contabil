@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import { TipoAcesso } from '@prisma/client';
-
 import { authMiddleware } from '../middlewares/authMiddleware';
-import { allowAccess } from '../middlewares/accessMiddleware';
+import { requirePermission } from '../middlewares/accessMiddleware';
+import { Permissao } from '../config/permissions';
 
 import {
+  atualizarNivelFuncionario,
   listarFuncionarios
 } from '../controllers/usuarioController';
 
@@ -14,8 +14,14 @@ router.use(authMiddleware);
 
 router.get(
   '/funcionarios',
-  allowAccess(TipoAcesso.FUNCIONARIO),
+  requirePermission(Permissao.TAREFAS),
   listarFuncionarios
+);
+
+router.patch(
+  '/funcionarios/:id/nivel-acesso',
+  requirePermission(Permissao.USUARIOS),
+  atualizarNivelFuncionario
 );
 
 export default router;

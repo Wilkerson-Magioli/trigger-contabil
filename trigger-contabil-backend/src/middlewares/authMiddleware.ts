@@ -1,8 +1,16 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { NivelAcesso, TipoAcesso } from '@prisma/client';
+
+export type UsuarioAutenticado = {
+  id: number;
+  email: string;
+  tipoAcesso: TipoAcesso;
+  nivelAcesso?: NivelAcesso | null;
+};
 
 export interface AuthRequest extends Request {
-  usuario?: any;
+  usuario?: UsuarioAutenticado;
 }
 
 export function authMiddleware(
@@ -24,7 +32,7 @@ export function authMiddleware(
     const decoded = jwt.verify(
       token,
       process.env.JWT_SECRET as string
-    );
+    ) as UsuarioAutenticado;
 
     req.usuario = decoded;
 

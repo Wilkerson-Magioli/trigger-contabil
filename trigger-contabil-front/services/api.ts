@@ -5,12 +5,14 @@ if (!API_URL) {
 }
 
 export type TipoAcesso = "FUNCIONARIO" | "CLIENTE";
+export type NivelAcesso = "ADMINISTRADOR" | "CONTADOR" | "ASSISTENTE";
 
 export type UsuarioLogado = {
   id: number;
   nome: string;
   email: string;
   tipoAcesso: TipoAcesso;
+  nivelAcesso?: NivelAcesso | null;
 };
 
 export async function apiFetch(endpoint: string, options: RequestInit = {}) {
@@ -29,9 +31,13 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
 
   const data = await response.json().catch(() => null);
 
-  if (response.status === 401 || response.status === 403) {
+  if (response.status === 401) {
     logout();
     throw new Error("Sessão expirada. Faça login novamente.");
+  }
+
+  if (response.status === 403) {
+    throw new Error(data?.erro || "Acesso negado para o seu nível de acesso.");
   }
 
   if (!response.ok) {

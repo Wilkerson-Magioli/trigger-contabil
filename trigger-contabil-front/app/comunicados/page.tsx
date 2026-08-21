@@ -30,6 +30,8 @@ import { toast } from "sonner";
 
 import { Sidebar } from "../../components/Sidebar";
 import { Header } from "../../components/Header";
+import { AuthLoading } from "../../components/AuthLoading";
+import { useAuth } from "../../hooks/useAuth";
 import { apiFetch } from "../../services/api";
 
 type PublicoComunicado =
@@ -76,6 +78,10 @@ function corStatus(status: string) {
 }
 
 export default function ComunicadosPage() {
+  const { carregandoAuth } = useAuth({
+    perfilPermitido: "FUNCIONARIO",
+    permissao: "COMUNICADOS",
+  });
   const [comunicados, setComunicados] = useState<Comunicado[]>([]);
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [editando, setEditando] = useState<Comunicado | null>(null);
@@ -108,8 +114,8 @@ export default function ComunicadosPage() {
   }
 
   useEffect(() => {
-    carregarComunicados();
-  }, []);
+    if (!carregandoAuth) carregarComunicados();
+  }, [carregandoAuth]);
 
   function limparFormulario() {
     setTitulo("");
@@ -280,6 +286,8 @@ export default function ComunicadosPage() {
     { nome: "Rascunhos", valor: rascunhos, cor: "#2563EB" },
     { nome: "Todos clientes", valor: todosClientes, cor: "#172E49" },
   ];
+
+  if (carregandoAuth) return <AuthLoading />;
 
   return (
     <>

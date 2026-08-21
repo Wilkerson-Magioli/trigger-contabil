@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 
 import { Sidebar } from '../../components/Sidebar';
+import { AuthLoading } from '../../components/AuthLoading';
+import { useAuth } from '../../hooks/useAuth';
 import { apiFetch } from '../../services/api';
 import {
   ATRASO_BUSCA_MS,
@@ -75,6 +77,10 @@ function normalizarValor(
 }
 
 export default function FinanceiroPage() {
+  const { carregandoAuth } = useAuth({
+    perfilPermitido: 'FUNCIONARIO',
+    permissao: 'FINANCEIRO',
+  });
   const [clientesEncontrados, setClientesEncontrados] = useState<
     Cliente[]
   >([]);
@@ -140,8 +146,8 @@ export default function FinanceiroPage() {
   }
 
   useEffect(() => {
-    carregarDados();
-  }, []);
+    if (!carregandoAuth) carregarDados();
+  }, [carregandoAuth]);
 
   useEffect(() => {
     const termo = buscaCliente.trim();
@@ -345,6 +351,8 @@ export default function FinanceiroPage() {
       'pt-BR'
     );
   }
+
+  if (carregandoAuth) return <AuthLoading />;
 
   return (
     <div className="min-h-screen bg-[#F5F7FA]">

@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { TipoAcesso } from '@prisma/client';
 import { authMiddleware } from '../middlewares/authMiddleware';
-import { allowAccess } from '../middlewares/accessMiddleware';
+import { requirePermission } from '../middlewares/accessMiddleware';
+import { Permissao } from '../config/permissions';
 import {
   resumoDashboard,
   graficosDashboard
@@ -11,7 +11,7 @@ const router = Router();
 
 router.use(authMiddleware);
 
-router.get('/resumo', allowAccess(TipoAcesso.FUNCIONARIO), resumoDashboard);
-router.get('/graficos', allowAccess(TipoAcesso.FUNCIONARIO), graficosDashboard);
+router.get('/resumo', requirePermission(Permissao.DASHBOARD), resumoDashboard);
+router.get('/graficos', requirePermission(Permissao.DASHBOARD), graficosDashboard);
 
 export default router;

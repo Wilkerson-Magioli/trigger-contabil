@@ -1,9 +1,16 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
+import { NivelAcesso, TipoAcesso } from '@prisma/client';
+import { z } from 'zod';
 
 import { prisma } from '../prisma';
+import { AuthRequest } from '../middlewares/authMiddleware';
+
+const atualizarNivelSchema = z.object({
+  nivelAcesso: z.nativeEnum(NivelAcesso)
+});
 
 export async function listarFuncionarios(
-  req: Request,
+  req: AuthRequest,
   res: Response
 ) {
   try {
@@ -15,7 +22,8 @@ export async function listarFuncionarios(
       select: {
         id: true,
         nome: true,
-        email: true
+        email: true,
+        nivelAcesso: true
       },
       orderBy: {
         nome: 'asc'
@@ -28,6 +36,58 @@ export async function listarFuncionarios(
 
     return res.status(500).json({
       erro: 'Erro ao listar funcionários.'
+    });
+  }
+}
+
+export async function atualizarNivelFuncionario(
+  req: AuthRequest,
+  res: Response
+) {
+  try {
+    const id = Number(req.params.id);
+    const { nivelAcesso } = atualizarNivelSchema.parse(req.body);
+
+    if (!id || Number.isNaN(id)) {
+      return res.status(400).json({ erro: 'ID do funcionário inválido.' });
+    }
+
+    if (id === req.usuario?.id) {
+      return res.status(400).json({
+        erro: 'Você não pode alterar o próprio nível de acesso.'
+      });
+    }
+
+    const funcionario = await prisma.usuario.findFirst({
+      where: {
+        id,
+        tipoAcesso: TipoAcesso.FUNCIONARIO
+      }
+    });
+
+    if (!funcionario) {
+      return res.status(404).json({ erro: 'Funcionário não encontrado.' });
+    }
+
+    const atualizado = await prisma.usuario.update({
+      where: { id },
+      data: { nivelAcesso },
+      select: {
+        id: true,
+        nome: true,
+        email: true,
+        nivelAcesso: true
+      }
+    });
+
+    return res.json({
+      mensagem: 'Nível de acesso atualizado com sucesso.',
+      funcionario: atualizado
+    });
+  } catch (error) {
+    return res.status(400).json({
+      erro: 'Erro ao atualizar nível de acesso.',
+      detalhes: error instanceof Error ? error.message : error
     });
   }
 }

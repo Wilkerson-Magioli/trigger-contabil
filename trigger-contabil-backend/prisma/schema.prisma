@@ -12,6 +12,12 @@ enum TipoAcesso {
   CLIENTE
 }
 
+enum NivelAcesso {
+  ADMINISTRADOR
+  CONTADOR
+  ASSISTENTE
+}
+
 enum StatusCliente {
   ATIVO
   INATIVO
@@ -92,6 +98,7 @@ model Usuario {
   email               String     @unique
   senha               String
   tipoAcesso          TipoAcesso
+  nivelAcesso         NivelAcesso?
   ativo               Boolean    @default(true)
   criadoEm            DateTime   @default(now())
   atualizadoEm        DateTime   @updatedAt

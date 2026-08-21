@@ -2,22 +2,39 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { removerToken, removerUsuario } from "../services/api";
+import { useEffect, useState } from "react";
+import {
+  buscarUsuario,
+  removerToken,
+  removerUsuario,
+  UsuarioLogado,
+} from "../services/api";
+import { nomeNivel, Permissao, temPermissao } from "../services/permissions";
 
 const menu = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/clientes", label: "Clientes" },
-  { href: "/tarefas", label: "Tarefas" },
-  { href: "/documentos", label: "Documentos" },
-  { href: "/financeiro", label: "Financeiro" },
-  { href: "/notificacoes", label: "Notificações" },
-  { href: "/comunicados", label: "Comunicados" },
-  { href: "/arquivos", label: "Arquivos" },
+  { href: "/dashboard", label: "Dashboard", permissao: "DASHBOARD" },
+  { href: "/clientes", label: "Clientes", permissao: "CLIENTES" },
+  { href: "/tarefas", label: "Tarefas", permissao: "TAREFAS" },
+  { href: "/documentos", label: "Documentos", permissao: "DOCUMENTOS" },
+  { href: "/financeiro", label: "Financeiro", permissao: "FINANCEIRO" },
+  { href: "/notificacoes", label: "Notificações", permissao: "NOTIFICACOES" },
+  { href: "/comunicados", label: "Comunicados", permissao: "COMUNICADOS" },
+  { href: "/arquivos", label: "Arquivos", permissao: "ARQUIVOS" },
+  { href: "/usuarios", label: "Usuários", permissao: "USUARIOS" },
 ];
 
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const [usuario, setUsuario] = useState<UsuarioLogado | null>(null);
+
+  useEffect(() => {
+    setUsuario(buscarUsuario());
+  }, []);
+
+  const menuPermitido = menu.filter((item) =>
+    temPermissao(usuario?.nivelAcesso, item.permissao as Permissao)
+  );
 
   function sair() {
     removerToken();
@@ -33,7 +50,7 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 space-y-3">
-        {menu.map((item) => {
+        {menuPermitido.map((item) => {
           const ativo = pathname === item.href;
 
           return (
@@ -53,8 +70,8 @@ export function Sidebar() {
       </nav>
 
       <div className="border-t border-white/30 pt-5 text-sm">
-        <p className="font-semibold">Wilkerson</p>
-        <p className="text-gray-300">Administrador</p>
+        <p className="font-semibold">{usuario?.nome || "Funcionário"}</p>
+        <p className="text-gray-300">{nomeNivel(usuario?.nivelAcesso)}</p>
         <p className="text-gray-300">Trigger Contábil</p>
 
         <button

@@ -6,7 +6,8 @@ export function criarPrismaMock() {
       findUnique: vi.fn(),
       findFirst: vi.fn(),
       findMany: vi.fn(),
-      create: vi.fn()
+      create: vi.fn(),
+      update: vi.fn()
     },
     cliente: {
       findUnique: vi.fn(),

@@ -12,6 +12,7 @@ import comunicadoRoutes from './routes/comunicadoRoutes';
 import arquivoRoutes from './routes/arquivoRoutes';
 import dashboardRoutes from './routes/dashboardRoutes';
 import portalClienteRoutes from './routes/portalClienteRoutes';
+import usuarioRoutes from './routes/usuarioRoutes';
 import { servirUpload } from './controllers/uploadController';
 
 const app = express();
@@ -57,5 +58,6 @@ app.use('/comunicados', comunicadoRoutes);
 app.use('/arquivos', arquivoRoutes);
 app.use('/dashboard', dashboardRoutes);
 app.use('/portal-cliente', portalClienteRoutes);
+app.use('/usuarios', usuarioRoutes);
 
 export default app;

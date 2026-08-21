@@ -1,6 +1,8 @@
 import { Router } from 'express';
+import { TipoAcesso } from '@prisma/client';
 
 import { authMiddleware } from '../middlewares/authMiddleware';
+import { allowAccess } from '../middlewares/accessMiddleware';
 import { upload } from '../middlewares/uploadMiddleware';
 
 import {
@@ -13,6 +15,7 @@ import {
 const router = Router();
 
 router.use(authMiddleware);
+router.use(allowAccess(TipoAcesso.FUNCIONARIO));
 
 router.get('/', listarDocumentos);
 

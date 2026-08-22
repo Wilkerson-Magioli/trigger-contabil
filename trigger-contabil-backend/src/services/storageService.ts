@@ -97,3 +97,25 @@ export async function urlTemporariaArquivo(caminho: string) {
     { expiresIn: 300 }
   );
 }
+
+export async function carregarArquivo(caminho: string) {
+  const chave = chaveDoArquivo(caminho);
+  if (!chave) return null;
+
+  try {
+    return await fs.readFile(path.join(pastaUploads, chave));
+  } catch {
+    // O arquivo não está no legado local; tenta o armazenamento persistente.
+  }
+
+  const r2 = clienteR2();
+  if (!r2) return null;
+
+  const resposta = await r2.client.send(new GetObjectCommand({
+    Bucket: r2.bucket,
+    Key: chave
+  }));
+
+  if (!resposta.Body) return null;
+  return Buffer.from(await resposta.Body.transformToByteArray());
+}

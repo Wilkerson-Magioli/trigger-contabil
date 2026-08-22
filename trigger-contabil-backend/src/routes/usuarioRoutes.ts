@@ -5,6 +5,7 @@ import { Permissao } from '../config/permissions';
 
 import {
   atualizarNivelFuncionario,
+  criarFuncionario,
   listarFuncionarios
 } from '../controllers/usuarioController';
 
@@ -16,6 +17,12 @@ router.get(
   '/funcionarios',
   requirePermission(Permissao.TAREFAS),
   listarFuncionarios
+);
+
+router.post(
+  '/funcionarios',
+  requirePermission(Permissao.USUARIOS),
+  criarFuncionario
 );
 
 router.patch(

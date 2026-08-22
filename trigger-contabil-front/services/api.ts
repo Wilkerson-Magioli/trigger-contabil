@@ -13,6 +13,7 @@ export type UsuarioLogado = {
   email: string;
   tipoAcesso: TipoAcesso;
   nivelAcesso?: NivelAcesso | null;
+  senhaPrecisaAlterar?: boolean;
 };
 
 export async function apiFetch(endpoint: string, options: RequestInit = {}) {
@@ -32,8 +33,15 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
   const data = await response.json().catch(() => null);
 
   if (response.status === 401) {
-    logout();
-    throw new Error("Sessão expirada. Faça login novamente.");
+    const rotaPublicaDeAutenticacao =
+      endpoint === "/auth/login" || endpoint === "/auth/criar-conta";
+
+    if (!rotaPublicaDeAutenticacao) {
+      logout();
+      throw new Error("Sessão expirada. Faça login novamente.");
+    }
+
+    throw new Error(data?.erro || "E-mail ou senha inválidos.");
   }
 
   if (response.status === 403) {
@@ -70,6 +78,33 @@ export function urlArquivo(caminho?: string | null) {
     .join("/");
 
   return apiUrl(`/uploads/${chaveCodificada}`);
+}
+
+export async function abrirArquivoSeguro(caminho?: string | null) {
+  const url = urlArquivo(caminho);
+  if (url === "#") throw new Error("Arquivo não encontrado.");
+
+  const token = buscarToken();
+  const novaAba = window.open("", "_blank");
+
+  try {
+    const response = await fetch(url, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      throw new Error(data?.erro || "Erro ao abrir arquivo.");
+    }
+
+    const objetoUrl = URL.createObjectURL(await response.blob());
+    if (novaAba) novaAba.location.href = objetoUrl;
+    else window.open(objetoUrl, "_blank");
+    window.setTimeout(() => URL.revokeObjectURL(objetoUrl), 60_000);
+  } catch (error) {
+    novaAba?.close();
+    throw error;
+  }
 }
 
 export function salvarToken(token: string) {

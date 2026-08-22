@@ -1,6 +1,6 @@
 import express from 'express';
 import cors from 'cors';
-import path from 'path';
+import multer from 'multer';
 
 import authRoutes from './routes/authRoutes';
 import clienteRoutes from './routes/clienteRoutes';
@@ -14,8 +14,18 @@ import dashboardRoutes from './routes/dashboardRoutes';
 import portalClienteRoutes from './routes/portalClienteRoutes';
 import usuarioRoutes from './routes/usuarioRoutes';
 import { servirUpload } from './controllers/uploadController';
+import { authMiddleware } from './middlewares/authMiddleware';
 
 const app = express();
+app.disable('x-powered-by');
+
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
 
 const allowedOrigins = [
   'http://localhost:3000',
@@ -25,22 +35,14 @@ const allowedOrigins = [
 
 app.use(
   cors({
-    origin: [
-      'http://localhost:3000',
-      'http://localhost:3001',
-      'https://trigger-contabil-front.vercel.app'
-    ],
+    origin: allowedOrigins,
     credentials: true
   })
 );
 
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 
-app.use(
-  '/uploads',
-  express.static(path.resolve(process.cwd(), 'uploads'))
-);
-app.get('/uploads/:arquivo', servirUpload);
+app.get('/uploads/:arquivo', authMiddleware, servirUpload);
 
 app.get('/', (req, res) => {
   res.json({
@@ -59,5 +61,15 @@ app.use('/arquivos', arquivoRoutes);
 app.use('/dashboard', dashboardRoutes);
 app.use('/portal-cliente', portalClienteRoutes);
 app.use('/usuarios', usuarioRoutes);
+
+app.use((error: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (!(error instanceof multer.MulterError)) return next(error);
+
+  const mensagem = error.code === 'LIMIT_FILE_SIZE'
+    ? 'O arquivo deve possuir no máximo 10 MB.'
+    : 'Tipo de arquivo não permitido.';
+
+  return res.status(400).json({ erro: mensagem });
+});
 
 export default app;

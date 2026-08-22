@@ -66,6 +66,12 @@ export default function LoginPage() {
 
       salvarUsuario(data.usuario);
 
+      if (data.usuario?.senhaPrecisaAlterar) {
+        toast.warning("Por segurança, defina uma nova senha.", { id: toastId });
+        router.push("/alterar-senha");
+        return;
+      }
+
       toast.success("Login realizado com sucesso.", {
         id: toastId,
       });

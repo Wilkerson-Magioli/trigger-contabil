@@ -1,5 +1,10 @@
 import { TipoAcesso } from '@prisma/client';
 import { z } from 'zod';
+import { MENSAGEM_SENHA_FORTE, senhaEhForte } from '../config/security';
+
+export const senhaForteSchema = z
+  .string()
+  .refine(senhaEhForte, MENSAGEM_SENHA_FORTE);
 
 export const criarContaSchema = z
   .object({
@@ -7,9 +12,9 @@ export const criarContaSchema = z
     dataNascimento: z.string().optional(),
     cfc: z.string().optional(),
     email: z.string().trim().email(),
-    senha: z.string().min(6),
-    confirmarSenha: z.string().min(6).optional(),
-    confirmacaoSenha: z.string().min(6).optional(),
+    senha: senhaForteSchema,
+    confirmarSenha: z.string().min(1).optional(),
+    confirmacaoSenha: z.string().min(1).optional(),
     tipoAcesso: z.nativeEnum(TipoAcesso),
     telefone: z.string().optional(),
     cnpj: z.string().optional(),
@@ -28,6 +33,16 @@ export const criarContaSchema = z
 
 export const loginSchema = z.object({
   email: z.string().trim().email(),
-  senha: z.string().min(6),
+  senha: z.string().min(1),
   tipoAcesso: z.nativeEnum(TipoAcesso)
 });
+
+export const alterarSenhaSchema = z
+  .object({
+    novaSenha: senhaForteSchema,
+    confirmarSenha: z.string().min(1)
+  })
+  .refine((dados) => dados.novaSenha === dados.confirmarSenha, {
+    message: 'As senhas não conferem.',
+    path: ['confirmarSenha']
+  });

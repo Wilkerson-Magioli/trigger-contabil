@@ -94,4 +94,22 @@ describe('Autorização e isolamento do portal do cliente', () => {
     });
     expect(prismaMock.documento.delete).not.toHaveBeenCalled();
   });
+
+  it('impede cliente de baixar arquivo vinculado a outra conta', async () => {
+    const token = tokenDeTeste(TipoAcesso.CLIENTE, 40);
+    prismaMock.cliente.findUnique.mockResolvedValue({
+      id: 7,
+      usuarioId: 40,
+      nome: 'Cliente Sete'
+    });
+    prismaMock.documento.findFirst.mockResolvedValue(null);
+    prismaMock.importacao.findFirst.mockResolvedValue(null);
+
+    const resposta = await request(app)
+      .get('/uploads/arquivo-de-outro-cliente.pdf')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(resposta.status).toBe(403);
+    expect(resposta.body.erro).toContain('Acesso negado');
+  });
 });

@@ -5,32 +5,25 @@ import { useRouter } from "next/navigation";
 
 import {
   Building2,
-  CalendarDays,
   Eye,
   EyeOff,
-  IdCard,
   LockKeyhole,
   Mail,
   Phone,
   ShieldCheck,
   UserRound,
-  UsersRound,
 } from "lucide-react";
 
 import { toast } from "sonner";
 
 import { apiFetch } from "../../services/api";
 
-type Perfil = "CLIENTE" | "FUNCIONARIO";
-
 export default function CriarContaPage() {
   const router = useRouter();
 
-  const [perfil, setPerfil] = useState<Perfil>("CLIENTE");
+  const perfil = "CLIENTE" as const;
 
   const [nome, setNome] = useState("");
-  const [dataNascimento, setDataNascimento] = useState("");
-  const [cfc, setCfc] = useState("");
   const [cnpj, setCnpj] = useState("");
   const [telefone, setTelefone] = useState("");
   const [regimeTributario, setRegimeTributario] = useState("");
@@ -56,9 +49,15 @@ export default function CriarContaPage() {
       return;
     }
 
-    if (senha.length < 6) {
+    if (!(
+      senha.length >= 8 &&
+      /[A-Z]/.test(senha) &&
+      /[a-z]/.test(senha) &&
+      /\d/.test(senha) &&
+      /[^A-Za-z0-9]/.test(senha)
+    )) {
       toast.warning(
-        "A senha deve possuir no mínimo 6 caracteres."
+        "Use pelo menos 8 caracteres, com maiúscula, minúscula, número e caractere especial."
       );
       return;
     }
@@ -77,8 +76,6 @@ export default function CriarContaPage() {
         method: "POST",
         body: JSON.stringify({
           nome,
-          dataNascimento,
-          cfc,
           cnpj,
           telefone,
           regimeTributario,
@@ -184,34 +181,11 @@ export default function CriarContaPage() {
             </p>
           </div>
 
-          <div className="mb-8 grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onMouseEnter={() => setPerfil("CLIENTE")}
-              onClick={() => setPerfil("CLIENTE")}
-              className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition ${
-                perfil === "CLIENTE"
-                  ? "border-[#172E49] bg-[#172E49] text-white"
-                  : "border-gray-200 bg-white text-[#172E49] hover:bg-[#172E49] hover:text-white"
-              }`}
-            >
+          <div className="mb-8">
+            <div className="flex items-center justify-center gap-2 rounded-xl border border-[#172E49] bg-[#172E49] px-4 py-3 text-sm font-semibold text-white">
               <UserRound size={18} />
-              Cliente
-            </button>
-
-            <button
-              type="button"
-              onMouseEnter={() => setPerfil("FUNCIONARIO")}
-              onClick={() => setPerfil("FUNCIONARIO")}
-              className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition ${
-                perfil === "FUNCIONARIO"
-                  ? "border-[#172E49] bg-[#172E49] text-white"
-                  : "border-gray-200 bg-white text-[#172E49] hover:bg-[#172E49] hover:text-white"
-              }`}
-            >
-              <UsersRound size={18} />
-              Funcionário
-            </button>
+              Cadastro de cliente
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
@@ -329,51 +303,6 @@ export default function CriarContaPage() {
               </>
             )}
 
-            {perfil === "FUNCIONARIO" && (
-              <>
-                <div>
-                  <label className="text-sm font-bold text-gray-700">
-                    Data de nascimento
-                  </label>
-
-                  <div className="relative mt-2">
-                    <CalendarDays
-                      size={18}
-                      className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
-                    />
-
-                    <input
-                      type="date"
-                      value={dataNascimento}
-                      onChange={(e) =>
-                        setDataNascimento(e.target.value)
-                      }
-                      className="h-12 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] pl-11 pr-4 text-sm outline-none transition focus:border-[#172E49]"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-sm font-bold text-gray-700">
-                    CFC / Registro
-                  </label>
-
-                  <div className="relative mt-2">
-                    <IdCard
-                      size={18}
-                      className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
-                    />
-
-                    <input
-                      value={cfc}
-                      onChange={(e) => setCfc(e.target.value)}
-                      className="h-12 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] pl-11 pr-4 text-sm outline-none transition focus:border-[#172E49]"
-                    />
-                  </div>
-                </div>
-              </>
-            )}
-
             <div className="xl:col-span-2">
               <label className="text-sm font-bold text-gray-700">
                 E-mail
@@ -412,6 +341,7 @@ export default function CriarContaPage() {
                   type={mostrarSenha ? "text" : "password"}
                   placeholder="******"
                   value={senha}
+                  autoComplete="new-password"
                   onChange={(e) => setSenha(e.target.value)}
                   className="h-12 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] pl-11 pr-12 text-sm outline-none transition focus:border-[#172E49]"
                 />
@@ -450,6 +380,7 @@ export default function CriarContaPage() {
                   }
                   placeholder="******"
                   value={confirmarSenha}
+                  autoComplete="new-password"
                   onChange={(e) =>
                     setConfirmarSenha(e.target.value)
                   }

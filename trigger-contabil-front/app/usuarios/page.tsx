@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ShieldCheck, UsersRound } from "lucide-react";
+import { Plus, ShieldCheck, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { AuthLoading } from "../../components/AuthLoading";
@@ -28,15 +28,39 @@ export default function UsuariosPage() {
   const [funcionarios, setFuncionarios] = useState<Funcionario[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [alterandoId, setAlterandoId] = useState<number | null>(null);
+  const [novo, setNovo] = useState({ nome: "", email: "", senha: "", nivelAcesso: "ASSISTENTE" as NivelAcesso });
+  const [cadastrando, setCadastrando] = useState(false);
+
+  async function carregarFuncionarios() {
+    const dados = await apiFetch("/usuarios/funcionarios");
+    setFuncionarios(Array.isArray(dados) ? dados : []);
+  }
 
   useEffect(() => {
     if (carregandoAuth) return;
 
-    apiFetch("/usuarios/funcionarios")
-      .then((dados) => setFuncionarios(Array.isArray(dados) ? dados : []))
+    carregarFuncionarios()
       .catch(() => toast.error("Erro ao carregar funcionários."))
       .finally(() => setCarregando(false));
   }, [carregandoAuth]);
+
+  async function cadastrarFuncionario(evento: React.FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    try {
+      setCadastrando(true);
+      await apiFetch("/usuarios/funcionarios", {
+        method: "POST",
+        body: JSON.stringify(novo),
+      });
+      setNovo({ nome: "", email: "", senha: "", nivelAcesso: "ASSISTENTE" });
+      await carregarFuncionarios();
+      toast.success("Funcionário cadastrado com segurança.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Erro ao cadastrar funcionário.");
+    } finally {
+      setCadastrando(false);
+    }
+  }
 
   async function alterarNivel(funcionario: Funcionario, nivelAcesso: NivelAcesso) {
     const nivelAnterior = funcionario.nivelAcesso;
@@ -89,6 +113,28 @@ export default function UsuariosPage() {
             </article>
           ))}
         </section>
+
+        <form onSubmit={cadastrarFuncionario} className="mb-8 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+          <div className="mb-5 flex items-center gap-3">
+            <Plus className="text-[#172E49]" />
+            <div>
+              <h2 className="text-xl font-bold text-[#172E49]">Novo funcionário</h2>
+              <p className="text-sm text-gray-500">Somente administradores podem criar contas internas.</p>
+            </div>
+          </div>
+          <div className="grid gap-4 xl:grid-cols-4">
+            <input required value={novo.nome} onChange={(e) => setNovo({ ...novo, nome: e.target.value })} placeholder="Nome completo" className="rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#172E49]" />
+            <input required type="email" value={novo.email} onChange={(e) => setNovo({ ...novo, email: e.target.value })} placeholder="E-mail" className="rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#172E49]" />
+            <input required type="password" autoComplete="new-password" value={novo.senha} onChange={(e) => setNovo({ ...novo, senha: e.target.value })} placeholder="Senha forte" title="Mínimo de 8 caracteres, com maiúscula, minúscula, número e caractere especial" className="rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#172E49]" />
+            <select value={novo.nivelAcesso} onChange={(e) => setNovo({ ...novo, nivelAcesso: e.target.value as NivelAcesso })} className="rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#172E49]">
+              {niveis.map((nivel) => <option key={nivel} value={nivel}>{nomeNivel(nivel)}</option>)}
+            </select>
+          </div>
+          <p className="mt-3 text-xs text-gray-500">A senha deve ter 8 ou mais caracteres, com maiúscula, minúscula, número e caractere especial.</p>
+          <button disabled={cadastrando} className="mt-4 rounded-xl bg-[#172E49] px-5 py-3 font-semibold text-white disabled:opacity-60">
+            {cadastrando ? "Cadastrando..." : "Cadastrar funcionário"}
+          </button>
+        </form>
 
         <section className="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
           <div className="mb-6 flex items-center gap-3 border-b border-gray-100 pb-5">

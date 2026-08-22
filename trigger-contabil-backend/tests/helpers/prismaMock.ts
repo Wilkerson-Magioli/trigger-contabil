@@ -51,6 +51,7 @@ export function criarPrismaMock() {
       delete: vi.fn()
     },
     importacao: {
+      findFirst: vi.fn(),
       findMany: vi.fn(),
       create: vi.fn(),
       delete: vi.fn()

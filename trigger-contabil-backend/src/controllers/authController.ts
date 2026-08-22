@@ -8,7 +8,12 @@ import {
 } from '@prisma/client';
 
 import { prisma } from '../prisma';
-import { criarContaSchema, loginSchema } from '../schemas/authSchemas';
+import {
+  alterarSenhaSchema,
+  criarContaSchema,
+  loginSchema
+} from '../schemas/authSchemas';
+import { AuthRequest } from '../middlewares/authMiddleware';
 import {
   criarDataSegura,
   limparCampo,
@@ -18,6 +23,12 @@ import {
 export async function criarConta(req: Request, res: Response) {
   try {
     const dados = criarContaSchema.parse(req.body);
+
+    if (dados.tipoAcesso !== TipoAcesso.CLIENTE) {
+      return res.status(403).json({
+        erro: 'O cadastro público é permitido somente para clientes.'
+      });
+    }
 
     const usuarioExistente = await prisma.usuario.findUnique({
       where: {
@@ -31,7 +42,7 @@ export async function criarConta(req: Request, res: Response) {
       });
     }
 
-    const senhaHash = await bcrypt.hash(dados.senha, 10);
+    const senhaHash = await bcrypt.hash(dados.senha, 12);
     const cnpjLimpo = limparDocumento(dados.cnpj);
 
     const usuario = await prisma.$transaction(async (tx) => {
@@ -52,7 +63,8 @@ export async function criarConta(req: Request, res: Response) {
           nivelAcesso:
             dados.tipoAcesso === TipoAcesso.FUNCIONARIO
               ? NivelAcesso.ASSISTENTE
-              : null
+              : null,
+          senhaPrecisaAlterar: false
         }
       });
 
@@ -171,11 +183,14 @@ export async function login(req: Request, res: Response) {
         id: usuario.id,
         email: usuario.email,
         tipoAcesso: usuario.tipoAcesso,
-        nivelAcesso: usuario.nivelAcesso
+        nivelAcesso: usuario.nivelAcesso,
+        senhaPrecisaAlterar: usuario.senhaPrecisaAlterar
       },
       process.env.JWT_SECRET as string,
       {
-        expiresIn: '1d'
+        expiresIn: usuario.senhaPrecisaAlterar
+          ? '15m'
+          : (process.env.JWT_EXPIRES_IN || '1d') as jwt.SignOptions['expiresIn']
       }
     );
 
@@ -187,7 +202,8 @@ export async function login(req: Request, res: Response) {
         nome: usuario.nome,
         email: usuario.email,
         tipoAcesso: usuario.tipoAcesso,
-        nivelAcesso: usuario.nivelAcesso
+        nivelAcesso: usuario.nivelAcesso,
+        senhaPrecisaAlterar: usuario.senhaPrecisaAlterar
       }
     });
   } catch (error) {
@@ -196,6 +212,29 @@ export async function login(req: Request, res: Response) {
     return res.status(400).json({
       erro: 'Erro ao fazer login.',
       detalhes: error instanceof Error ? error.message : error
+    });
+  }
+}
+
+export async function alterarSenha(req: AuthRequest, res: Response) {
+  try {
+    const dados = alterarSenhaSchema.parse(req.body);
+    const senhaHash = await bcrypt.hash(dados.novaSenha, 12);
+
+    await prisma.usuario.update({
+      where: { id: req.usuario!.id },
+      data: {
+        senha: senhaHash,
+        senhaPrecisaAlterar: false
+      }
+    });
+
+    return res.json({
+      mensagem: 'Senha atualizada com sucesso. Faça login novamente.'
+    });
+  } catch (error) {
+    return res.status(400).json({
+      erro: error instanceof Error ? error.message : 'Erro ao atualizar senha.'
     });
   }
 }

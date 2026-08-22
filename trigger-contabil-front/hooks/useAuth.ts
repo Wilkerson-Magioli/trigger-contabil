@@ -30,6 +30,11 @@ export function useAuth(options?: UseAuthOptions) {
       return;
     }
 
+    if (usuarioSalvo.senhaPrecisaAlterar) {
+      router.replace("/alterar-senha");
+      return;
+    }
+
     if (
       options?.permissao &&
       usuarioSalvo.tipoAcesso === "FUNCIONARIO" &&

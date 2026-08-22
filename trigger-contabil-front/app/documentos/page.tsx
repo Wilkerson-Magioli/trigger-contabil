@@ -33,7 +33,7 @@ import { toast } from "sonner";
 
 import { Sidebar } from "../../components/Sidebar";
 import { Header } from "../../components/Header";
-import { apiFetch, urlArquivo } from "../../services/api";
+import { abrirArquivoSeguro, apiFetch } from "../../services/api";
 import {
   ATRASO_BUSCA_MS,
   TAMANHO_MINIMO_BUSCA_CLIENTE,
@@ -476,8 +476,12 @@ export default function DocumentosPage() {
     return data.substring(0, 10).split("-").reverse().join("/");
   }
 
-  function linkArquivo(documento: Documento) {
-    return urlArquivo(documento.caminho || documento.arquivo);
+  async function abrirDocumento(documento: Documento) {
+    try {
+      await abrirArquivoSeguro(documento.caminho || documento.arquivo);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Erro ao abrir documento.");
+    }
   }
 
   const documentosFiltrados = documentos.filter((doc) => {
@@ -659,16 +663,15 @@ export default function DocumentosPage() {
                                 <Trash2 size={16} />
                               </button>
 
-                              <a
-                                href={linkArquivo(doc)}
-                                target="_blank"
-                                rel="noreferrer"
+                              <button
+                                type="button"
+                                onClick={() => abrirDocumento(doc)}
                                 aria-label="Abrir documento"
                                 title="Abrir"
                                 className="flex h-9 w-9 items-center justify-center rounded-lg bg-green-50 text-green-700 transition hover:bg-green-600 hover:text-white"
                               >
                                 <Eye size={16} />
-                              </a>
+                              </button>
                             </div>
                           </td>
                         </tr>

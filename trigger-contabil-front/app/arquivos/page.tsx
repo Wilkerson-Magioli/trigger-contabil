@@ -18,7 +18,7 @@ import { toast } from "sonner";
 
 import { Sidebar } from "../../components/Sidebar";
 import { Header } from "../../components/Header";
-import { apiFetch, urlArquivo } from "../../services/api";
+import { abrirArquivoSeguro, apiFetch } from "../../services/api";
 import { useAuth } from "../../hooks/useAuth";
 import { AuthLoading } from "@/components/AuthLoading";
 import {
@@ -75,7 +75,7 @@ function montarUrlArquivo(caminho?: string | null, nomeArquivo?: string | null) 
 
   if (!arquivoFinal) return undefined;
 
-  return urlArquivo(arquivoFinal);
+  return arquivoFinal;
 }
 
 function formatarStatus(status?: string | null): Historico["status"] {
@@ -196,13 +196,17 @@ export default function ArquivosPage() {
     }
   }
 
-  function abrirArquivo(item: Historico) {
+  async function abrirArquivo(item: Historico) {
     if (!item.url) {
       toast.warning("Este arquivo não possui visualização disponível.");
       return;
     }
 
-    window.open(item.url, "_blank");
+    try {
+      await abrirArquivoSeguro(item.url);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Erro ao abrir arquivo.");
+    }
   }
 
   async function excluirHistorico(id: string) {

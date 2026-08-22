@@ -7,6 +7,7 @@ export type UsuarioAutenticado = {
   email: string;
   tipoAcesso: TipoAcesso;
   nivelAcesso?: NivelAcesso | null;
+  senhaPrecisaAlterar?: boolean;
 };
 
 export interface AuthRequest extends Request {
@@ -35,6 +36,16 @@ export function authMiddleware(
     ) as UsuarioAutenticado;
 
     req.usuario = decoded;
+
+    if (
+      decoded.senhaPrecisaAlterar &&
+      req.originalUrl !== '/auth/alterar-senha'
+    ) {
+      return res.status(403).json({
+        erro: 'Troca de senha obrigatória.',
+        codigo: 'TROCA_SENHA_OBRIGATORIA'
+      });
+    }
 
     next();
   } catch (error) {

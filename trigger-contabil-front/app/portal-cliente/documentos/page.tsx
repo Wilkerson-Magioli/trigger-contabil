@@ -26,7 +26,7 @@ import { toast } from "sonner";
 
 import { PortalClienteSidebar } from "../../../components/PortalClienteSidebar";
 import { Header } from "../../../components/Header";
-import { apiFetch, urlArquivo } from "../../../services/api";
+import { abrirArquivoSeguro, apiFetch } from "../../../services/api";
 
 type Documento = {
   id: number;
@@ -84,9 +84,7 @@ function montarLinkArquivo(documento: Documento) {
     return "#";
   }
 
-  return arquivoSalvo.startsWith("http")
-    ? arquivoSalvo
-    : urlArquivo(arquivoSalvo);
+  return arquivoSalvo;
 }
 
 export default function PortalClienteDocumentosPage() {
@@ -145,7 +143,7 @@ export default function PortalClienteDocumentosPage() {
     }
   }
 
-  function abrirDocumento(doc: Documento) {
+  async function abrirDocumento(doc: Documento) {
     const link = montarLinkArquivo(doc);
 
     if (!link || link === "#") {
@@ -153,7 +151,11 @@ export default function PortalClienteDocumentosPage() {
       return;
     }
 
-    window.open(link, "_blank");
+    try {
+      await abrirArquivoSeguro(link);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Erro ao abrir documento.");
+    }
   }
 
   const documentosFiltrados = documentos.filter((doc) => {

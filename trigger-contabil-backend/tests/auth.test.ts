@@ -109,8 +109,8 @@ describe('Autenticação', () => {
     const resposta = await request(app).post('/auth/criar-conta').send({
       nome: 'Cliente Novo',
       email: 'novo@teste.com',
-      senha: '123456',
-      confirmarSenha: '123456',
+      senha: 'Senha#123',
+      confirmarSenha: 'Senha#123',
       tipoAcesso: TipoAcesso.CLIENTE,
       cnpj: '12.345.678/0001-90'
     });
@@ -132,13 +132,115 @@ describe('Autenticação', () => {
     const resposta = await request(app).post('/auth/criar-conta').send({
       nome: 'Cliente Novo',
       email: 'existente@teste.com',
-      senha: '123456',
-      confirmarSenha: '123456',
+      senha: 'Senha#123',
+      confirmarSenha: 'Senha#123',
       tipoAcesso: TipoAcesso.CLIENTE
     });
 
     expect(resposta.status).toBe(400);
     expect(resposta.body.erro).toBe('E-mail já cadastrado.');
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('impede cadastro público de funcionário', async () => {
+    const resposta = await request(app).post('/auth/criar-conta').send({
+      nome: 'Funcionário Indevido',
+      email: 'indevido@teste.com',
+      senha: 'Senha#123',
+      confirmarSenha: 'Senha#123',
+      tipoAcesso: TipoAcesso.FUNCIONARIO
+    });
+
+    expect(resposta.status).toBe(403);
+    expect(prismaMock.usuario.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('rejeita senha fraca em novo cadastro', async () => {
+    const resposta = await request(app).post('/auth/criar-conta').send({
+      nome: 'Cliente Novo',
+      email: 'fraco@teste.com',
+      senha: '12345678',
+      confirmarSenha: '12345678',
+      tipoAcesso: TipoAcesso.CLIENTE,
+      cnpj: '12.345.678/0001-90'
+    });
+
+    expect(resposta.status).toBe(400);
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('obriga usuário existente a trocar a senha antes de acessar o sistema', async () => {
+    prismaMock.usuario.findUnique.mockResolvedValue({
+      id: 10,
+      nome: 'Usuário Existente',
+      email: 'existente@teste.com',
+      senha: await bcrypt.hash('123456', 4),
+      tipoAcesso: TipoAcesso.FUNCIONARIO,
+      ativo: true,
+      senhaPrecisaAlterar: true
+    });
+
+    const login = await request(app).post('/auth/login').send({
+      email: 'existente@teste.com',
+      senha: '123456',
+      tipoAcesso: TipoAcesso.FUNCIONARIO
+    });
+
+    expect(login.status).toBe(200);
+    expect(login.body.usuario.senhaPrecisaAlterar).toBe(true);
+
+    const acesso = await request(app)
+      .get('/tarefas')
+      .set('Authorization', `Bearer ${login.body.token}`);
+    expect(acesso.status).toBe(403);
+    expect(acesso.body.codigo).toBe('TROCA_SENHA_OBRIGATORIA');
+
+    prismaMock.usuario.update.mockResolvedValue({ id: 10 });
+    const troca = await request(app)
+      .post('/auth/alterar-senha')
+      .set('Authorization', `Bearer ${login.body.token}`)
+      .send({ novaSenha: 'NovaSenha#123', confirmarSenha: 'NovaSenha#123' });
+
+    expect(troca.status).toBe(200);
+    expect(prismaMock.usuario.update).toHaveBeenCalledWith({
+      where: { id: 10 },
+      data: expect.objectContaining({ senhaPrecisaAlterar: false })
+    });
+  });
+
+  it('protege downloads contra acesso sem autenticação', async () => {
+    const resposta = await request(app).get('/uploads/arquivo.pdf');
+
+    expect(resposta.status).toBe(401);
+  });
+
+  it('bloqueia o login após três tentativas inválidas', async () => {
+    prismaMock.usuario.findUnique.mockResolvedValue({
+      id: 50,
+      nome: 'Usuário Protegido',
+      email: 'bloqueio@teste.com',
+      senha: await bcrypt.hash('SenhaCorreta#123', 4),
+      tipoAcesso: TipoAcesso.FUNCIONARIO,
+      ativo: true,
+      senhaPrecisaAlterar: false
+    });
+
+    for (let tentativa = 0; tentativa < 3; tentativa += 1) {
+      const resposta = await request(app).post('/auth/login').send({
+        email: 'bloqueio@teste.com',
+        senha: 'SenhaErrada#123',
+        tipoAcesso: TipoAcesso.FUNCIONARIO
+      });
+      expect(resposta.status).toBe(401);
+    }
+
+    const bloqueada = await request(app).post('/auth/login').send({
+      email: 'bloqueio@teste.com',
+      senha: 'SenhaCorreta#123',
+      tipoAcesso: TipoAcesso.FUNCIONARIO
+    });
+
+    expect(bloqueada.status).toBe(429);
+    expect(bloqueada.headers['retry-after']).toBeDefined();
   });
 });

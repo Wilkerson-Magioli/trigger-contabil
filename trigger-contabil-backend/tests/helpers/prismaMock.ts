@@ -56,6 +56,11 @@ export function criarPrismaMock() {
       create: vi.fn(),
       delete: vi.fn()
     },
+    tokenRecuperacaoSenha: {
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      updateMany: vi.fn()
+    },
     $transaction: vi.fn()
   };
 }

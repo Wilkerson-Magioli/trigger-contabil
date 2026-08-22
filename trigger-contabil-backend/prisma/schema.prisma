@@ -109,6 +109,20 @@ model Usuario {
   tarefasResponsavel  Tarefa[]   @relation("TarefasResponsavel")
   notificacoes        Notificacao[]
   comunicados         Comunicado[]
+  tokensRecuperacao   TokenRecuperacaoSenha[]
+}
+
+model TokenRecuperacaoSenha {
+  id         Int       @id @default(autoincrement())
+  tokenHash  String    @unique
+  expiraEm   DateTime
+  usadoEm    DateTime?
+  criadoEm   DateTime  @default(now())
+  usuarioId  Int
+  usuario    Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, usadoEm])
+  @@index([expiraEm])
 }
 
 model Cliente {

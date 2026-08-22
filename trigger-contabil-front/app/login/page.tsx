@@ -295,6 +295,12 @@ export default function LoginPage() {
               : "Entrar"}
           </button>
 
+          <p className="mt-4 text-center text-sm">
+            <a href="/esqueci-senha" className="font-bold text-[#172E49] hover:underline">
+              Esqueci minha senha
+            </a>
+          </p>
+
           <p className="mt-6 text-center text-sm text-gray-600">
             Não tem cadastro?{" "}
             <a

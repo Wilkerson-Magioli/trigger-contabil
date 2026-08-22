@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 
 type Tentativa = { quantidade: number; reiniciaEm: number };
 const tentativas = new Map<string, Tentativa>();
+const recuperacoes = new Map<string, Tentativa>();
 
 export function limitarAutenticacao(req: Request, res: Response, next: NextFunction) {
   const agora = Date.now();
@@ -35,5 +36,28 @@ export function limitarAutenticacao(req: Request, res: Response, next: NextFunct
     }
   });
 
+  return next();
+}
+
+export function limitarRecuperacaoSenha(req: Request, res: Response, next: NextFunction) {
+  const agora = Date.now();
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const endereco = req.ip || req.socket.remoteAddress || 'desconhecido';
+  const chave = `${endereco}:${email}`;
+  const atual = recuperacoes.get(chave);
+
+  if (!atual || atual.reiniciaEm <= agora) {
+    recuperacoes.set(chave, { quantidade: 1, reiniciaEm: agora + 15 * 60_000 });
+    return next();
+  }
+
+  if (atual.quantidade >= 3) {
+    res.setHeader('Retry-After', Math.ceil((atual.reiniciaEm - agora) / 1000));
+    return res.status(429).json({
+      erro: 'Muitas solicitações. Aguarde 15 minutos e tente novamente.'
+    });
+  }
+
+  atual.quantidade += 1;
   return next();
 }

@@ -46,3 +46,18 @@ export const alterarSenhaSchema = z
     message: 'As senhas não conferem.',
     path: ['confirmarSenha']
   });
+
+export const solicitarRecuperacaoSchema = z.object({
+  email: z.string().trim().email()
+});
+
+export const redefinirSenhaSchema = z
+  .object({
+    token: z.string().min(32).max(200),
+    novaSenha: senhaForteSchema,
+    confirmarSenha: z.string().min(1)
+  })
+  .refine((dados) => dados.novaSenha === dados.confirmarSenha, {
+    message: 'As senhas não conferem.',
+    path: ['confirmarSenha']
+  });

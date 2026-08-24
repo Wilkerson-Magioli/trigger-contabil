@@ -72,7 +72,7 @@ export function Sidebar() {
       <div className="border-t border-white/30 pt-5 text-sm">
         <p className="font-semibold">{usuario?.nome || "Funcionário"}</p>
         <p className="text-gray-300">{nomeNivel(usuario?.nivelAcesso)}</p>
-        <p className="text-gray-300">Trigger Contábil</p>
+        <p className="text-gray-300">{usuario?.organizacao?.nome || "Organização"}</p>
 
         <button
           type="button"

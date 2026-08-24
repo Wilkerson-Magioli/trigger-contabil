@@ -4,6 +4,7 @@ import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 
 import { prisma } from '../prisma';
+import { obterOrganizacaoId } from '../context/tenantContext';
 import { AuthRequest } from '../middlewares/authMiddleware';
 import { senhaForteSchema } from '../schemas/authSchemas';
 
@@ -31,6 +32,7 @@ export async function criarFuncionario(req: AuthRequest, res: Response) {
 
     const funcionario = await prisma.usuario.create({
       data: {
+        organizacaoId: obterOrganizacaoId()!,
         nome: dados.nome,
         email: dados.email,
         senha: await bcrypt.hash(dados.senha, 12),

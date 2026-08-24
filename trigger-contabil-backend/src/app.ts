@@ -13,6 +13,7 @@ import arquivoRoutes from './routes/arquivoRoutes';
 import dashboardRoutes from './routes/dashboardRoutes';
 import portalClienteRoutes from './routes/portalClienteRoutes';
 import usuarioRoutes from './routes/usuarioRoutes';
+import organizacaoRoutes from './routes/organizacaoRoutes';
 import { servirUpload } from './controllers/uploadController';
 import { authMiddleware } from './middlewares/authMiddleware';
 
@@ -61,6 +62,7 @@ app.use('/arquivos', arquivoRoutes);
 app.use('/dashboard', dashboardRoutes);
 app.use('/portal-cliente', portalClienteRoutes);
 app.use('/usuarios', usuarioRoutes);
+app.use('/organizacoes', organizacaoRoutes);
 
 app.use((error: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
   if (!(error instanceof multer.MulterError)) return next(error);

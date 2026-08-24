@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { TipoNotificacao } from '@prisma/client';
 
 import { prisma } from '../prisma';
+import { obterOrganizacaoId } from '../context/tenantContext';
 import { sendEmail } from '../services/emailService';
 import { AuthRequest } from '../middlewares/authMiddleware';
 
@@ -35,6 +36,7 @@ export async function criarNotificacao(req: AuthRequest, res: Response) {
 
     let notificacao = await prisma.notificacao.create({
       data: {
+        organizacaoId: obterOrganizacaoId()!,
         tipo: tipoNormalizado,
         mensagem,
         emailDestino: emailDestino || null,

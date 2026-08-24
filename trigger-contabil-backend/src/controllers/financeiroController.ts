@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 import { prisma } from '../prisma';
 import { enviarNotificacao } from '../services/notificacaoService';
+import { validarClienteDoTenant } from '../services/tenantReferenceService';
+import { obterOrganizacaoId } from '../context/tenantContext';
 
 function criarData(data?: string) {
   if (!data) return undefined;
@@ -26,8 +28,10 @@ function formatarValor(valor: number) {
 
 export async function criarFinanceiro(req: Request, res: Response) {
   try {
+    await validarClienteDoTenant(Number(req.body.clienteId));
     const financeiro = await prisma.financeiro.create({
       data: {
+        organizacaoId: obterOrganizacaoId()!,
         descricao: req.body.descricao,
         documento: req.body.documento,
         valor: normalizarValor(req.body.valor),
@@ -148,6 +152,7 @@ export async function resumoFinanceiro(req: Request, res: Response) {
 export async function atualizarFinanceiro(req: Request, res: Response) {
   try {
     const id = Number(req.params.id);
+    await validarClienteDoTenant(req.body.clienteId ? Number(req.body.clienteId) : undefined);
 
     const financeiro = await prisma.financeiro.update({
       where: {

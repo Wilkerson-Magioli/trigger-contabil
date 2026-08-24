@@ -8,7 +8,7 @@ import { criarPrismaMock, prismaMock } from './helpers/prismaMock';
 
 vi.mock('../src/prisma', async () => {
   const { prismaMock } = await import('./helpers/prismaMock');
-  return { prisma: prismaMock };
+  return { prisma: prismaMock, prismaSemEscopo: prismaMock };
 });
 
 import app from '../src/app';
@@ -16,6 +16,7 @@ import app from '../src/app';
 describe('Autenticação', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    prismaMock.organizacao.findUnique.mockResolvedValue({ id: 1, nome: 'Trigger Contábil', slug: 'trigger-contabil', ativo: true });
   });
 
   it('realiza login de funcionário e devolve JWT sem a senha', async () => {
@@ -27,6 +28,8 @@ describe('Autenticação', () => {
       senha: senhaHash,
       tipoAcesso: TipoAcesso.FUNCIONARIO,
       ativo: true
+      ,organizacaoId: 1,
+      organizacao: { id: 1, nome: 'Trigger Contábil', slug: 'trigger-contabil', ativo: true }
     });
 
     const resposta = await request(app).post('/auth/login').send({
@@ -40,7 +43,8 @@ describe('Autenticação', () => {
       id: 10,
       nome: 'Funcionário Teste',
       email: 'funcionario@teste.com',
-      tipoAcesso: TipoAcesso.FUNCIONARIO
+      tipoAcesso: TipoAcesso.FUNCIONARIO,
+      organizacao: { id: 1, nome: 'Trigger Contábil', slug: 'trigger-contabil', ativo: true }
     });
     expect(resposta.body.usuario).not.toHaveProperty('senha');
     expect(jwt.verify(resposta.body.token, process.env.JWT_SECRET as string)).toMatchObject({
@@ -57,6 +61,8 @@ describe('Autenticação', () => {
       senha: await bcrypt.hash('senha-correta', 4),
       tipoAcesso: TipoAcesso.FUNCIONARIO,
       ativo: true
+      ,organizacaoId: 1,
+      organizacao: { id: 1, nome: 'Trigger Contábil', slug: 'trigger-contabil', ativo: true }
     });
 
     const resposta = await request(app).post('/auth/login').send({
@@ -77,6 +83,8 @@ describe('Autenticação', () => {
       senha: await bcrypt.hash('123456', 4),
       tipoAcesso: TipoAcesso.CLIENTE,
       ativo: true
+      ,organizacaoId: 1,
+      organizacao: { id: 1, nome: 'Trigger Contábil', slug: 'trigger-contabil', ativo: true }
     });
 
     const resposta = await request(app).post('/auth/login').send({
@@ -178,6 +186,8 @@ describe('Autenticação', () => {
       tipoAcesso: TipoAcesso.FUNCIONARIO,
       ativo: true,
       senhaPrecisaAlterar: true
+      ,organizacaoId: 1,
+      organizacao: { id: 1, nome: 'Trigger Contábil', slug: 'trigger-contabil', ativo: true }
     });
 
     const login = await request(app).post('/auth/login').send({
@@ -223,6 +233,8 @@ describe('Autenticação', () => {
       tipoAcesso: TipoAcesso.FUNCIONARIO,
       ativo: true,
       senhaPrecisaAlterar: false
+      ,organizacaoId: 1,
+      organizacao: { id: 1, nome: 'Trigger Contábil', slug: 'trigger-contabil', ativo: true }
     });
 
     for (let tentativa = 0; tentativa < 3; tentativa += 1) {

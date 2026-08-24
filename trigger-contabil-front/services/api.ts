@@ -14,6 +14,11 @@ export type UsuarioLogado = {
   tipoAcesso: TipoAcesso;
   nivelAcesso?: NivelAcesso | null;
   senhaPrecisaAlterar?: boolean;
+  organizacao?: {
+    id: number;
+    nome: string;
+    slug: string;
+  } | null;
 };
 
 export async function apiFetch(endpoint: string, options: RequestInit = {}) {
@@ -125,6 +130,14 @@ export function removerToken() {
 export function salvarUsuario(usuario: UsuarioLogado) {
   if (typeof window === "undefined") return;
   localStorage.setItem("usuario", JSON.stringify(usuario));
+  if (usuario.organizacao?.slug) {
+    localStorage.setItem("ultimaOrganizacao", usuario.organizacao.slug);
+  }
+}
+
+export function buscarUltimaOrganizacao() {
+  if (typeof window === "undefined") return "trigger-contabil";
+  return localStorage.getItem("ultimaOrganizacao") || "trigger-contabil";
 }
 
 export function buscarUsuario(): UsuarioLogado | null {

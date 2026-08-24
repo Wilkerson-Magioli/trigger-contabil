@@ -7,7 +7,7 @@ import {
   NivelAcesso
 } from '@prisma/client';
 
-import { prisma } from '../prisma';
+import { prisma, prismaSemEscopo } from '../prisma';
 import {
   alterarSenhaSchema,
   criarContaSchema,
@@ -23,6 +23,13 @@ import {
 export async function criarConta(req: Request, res: Response) {
   try {
     const dados = criarContaSchema.parse(req.body);
+    const organizacao = await prismaSemEscopo.organizacao.findUnique({
+      where: { slug: dados.organizacaoSlug || process.env.INITIAL_ORG_SLUG || 'trigger-contabil' }
+    });
+
+    if (!organizacao?.ativo) {
+      return res.status(400).json({ erro: 'Organização não encontrada ou inativa.' });
+    }
 
     if (dados.tipoAcesso !== TipoAcesso.CLIENTE) {
       return res.status(403).json({
@@ -30,7 +37,7 @@ export async function criarConta(req: Request, res: Response) {
       });
     }
 
-    const usuarioExistente = await prisma.usuario.findUnique({
+    const usuarioExistente = await prismaSemEscopo.usuario.findUnique({
       where: {
         email: dados.email
       }
@@ -45,7 +52,7 @@ export async function criarConta(req: Request, res: Response) {
     const senhaHash = await bcrypt.hash(dados.senha, 12);
     const cnpjLimpo = limparDocumento(dados.cnpj);
 
-    const usuario = await prisma.$transaction(async (tx) => {
+    const usuario = await prismaSemEscopo.$transaction(async (tx) => {
       const novoUsuario = await tx.usuario.create({
         data: {
           nome: dados.nome,
@@ -64,13 +71,15 @@ export async function criarConta(req: Request, res: Response) {
             dados.tipoAcesso === TipoAcesso.FUNCIONARIO
               ? NivelAcesso.ASSISTENTE
               : null,
-          senhaPrecisaAlterar: false
+          senhaPrecisaAlterar: false,
+          organizacaoId: organizacao.id
         }
       });
 
       if (dados.tipoAcesso === TipoAcesso.CLIENTE) {
         const clienteExistente = await tx.cliente.findFirst({
           where: {
+            organizacaoId: organizacao.id,
             OR: [
               ...(cnpjLimpo ? [{ cnpj: cnpjLimpo }] : []),
               { email: dados.email }
@@ -112,7 +121,8 @@ export async function criarConta(req: Request, res: Response) {
               nicho: limparCampo(dados.nicho),
               regimeTributario: limparCampo(dados.regimeTributario),
               status: StatusCliente.ATIVO,
-              usuarioId: novoUsuario.id
+              usuarioId: novoUsuario.id,
+              organizacaoId: organizacao.id
             }
           });
         }
@@ -143,10 +153,11 @@ export async function login(req: Request, res: Response) {
   try {
     const dados = loginSchema.parse(req.body);
 
-    const usuario = await prisma.usuario.findUnique({
+    const usuario = await prismaSemEscopo.usuario.findUnique({
       where: {
         email: dados.email
-      }
+      },
+      include: { organizacao: { select: { id: true, nome: true, slug: true, ativo: true } } }
     });
 
     if (!usuario) {
@@ -155,7 +166,7 @@ export async function login(req: Request, res: Response) {
       });
     }
 
-    if (!usuario.ativo) {
+    if (!usuario.ativo || !usuario.organizacao?.ativo) {
       return res.status(403).json({
         erro: 'Usuário inativo.'
       });
@@ -184,7 +195,8 @@ export async function login(req: Request, res: Response) {
         email: usuario.email,
         tipoAcesso: usuario.tipoAcesso,
         nivelAcesso: usuario.nivelAcesso,
-        senhaPrecisaAlterar: usuario.senhaPrecisaAlterar
+        senhaPrecisaAlterar: usuario.senhaPrecisaAlterar,
+        organizacaoId: usuario.organizacaoId
       },
       process.env.JWT_SECRET as string,
       {
@@ -203,7 +215,8 @@ export async function login(req: Request, res: Response) {
         email: usuario.email,
         tipoAcesso: usuario.tipoAcesso,
         nivelAcesso: usuario.nivelAcesso,
-        senhaPrecisaAlterar: usuario.senhaPrecisaAlterar
+        senhaPrecisaAlterar: usuario.senhaPrecisaAlterar,
+        organizacao: usuario.organizacao
       }
     });
   } catch (error) {

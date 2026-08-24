@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import {
@@ -16,7 +16,7 @@ import {
 
 import { toast } from "sonner";
 
-import { apiFetch } from "../../services/api";
+import { apiFetch, buscarUltimaOrganizacao } from "../../services/api";
 
 export default function CriarContaPage() {
   const router = useRouter();
@@ -32,6 +32,11 @@ export default function CriarContaPage() {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [confirmarSenha, setConfirmarSenha] = useState("");
+  const [organizacaoSlug, setOrganizacaoSlug] = useState("trigger-contabil");
+
+  useEffect(() => {
+    setOrganizacaoSlug(buscarUltimaOrganizacao());
+  }, []);
 
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [mostrarConfirmarSenha, setMostrarConfirmarSenha] =
@@ -85,6 +90,7 @@ export default function CriarContaPage() {
           senha,
           confirmarSenha,
           tipoAcesso: perfil,
+          organizacaoSlug,
         }),
       });
 
@@ -189,6 +195,16 @@ export default function CriarContaPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            <div className="xl:col-span-2">
+              <label className="text-sm font-bold text-gray-700">Identificador do escritório contábil</label>
+              <input
+                required
+                value={organizacaoSlug}
+                onChange={(e) => setOrganizacaoSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
+                className="mt-2 h-12 w-full rounded-xl border border-gray-200 bg-[#F5F7FA] px-4 text-sm outline-none transition focus:border-[#172E49]"
+              />
+              <p className="mt-1 text-xs text-gray-500">Confirme o identificador informado pelo seu escritório.</p>
+            </div>
             <div className="xl:col-span-2">
               <label className="text-sm font-bold text-gray-700">
                 {perfil === "CLIENTE"

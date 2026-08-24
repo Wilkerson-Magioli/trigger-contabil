@@ -7,7 +7,7 @@ import { sendEmail } from '../src/services/emailService';
 
 vi.mock('../src/prisma', async () => {
   const { prismaMock } = await import('./helpers/prismaMock');
-  return { prisma: prismaMock };
+  return { prisma: prismaMock, prismaSemEscopo: prismaMock };
 });
 
 vi.mock('../src/services/emailService', () => ({

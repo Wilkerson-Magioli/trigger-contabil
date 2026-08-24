@@ -20,7 +20,8 @@ export const criarContaSchema = z
     cnpj: z.string().optional(),
     estado: z.string().optional(),
     nicho: z.string().optional(),
-    regimeTributario: z.string().optional()
+    regimeTributario: z.string().optional(),
+    organizacaoSlug: z.string().trim().min(2).max(80).optional()
   })
   .refine(
     (dados) =>

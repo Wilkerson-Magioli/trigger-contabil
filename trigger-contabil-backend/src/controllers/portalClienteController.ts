@@ -141,6 +141,7 @@ export async function enviarDocumentoAoEscritorio(
 
     const documento = await prisma.documento.create({
       data: {
+        organizacaoId: req.usuario!.organizacaoId,
         nome: req.body.nome || arquivo.originalname || 'Documento sem nome',
         arquivo: caminho,
         tipo: TipoDocumento.ENVIADO_PELO_CLIENTE,
@@ -170,6 +171,7 @@ export async function enviarDocumentoAoEscritorio(
     if (funcionarioResponsavel) {
       const tarefa = await prisma.tarefa.create({
         data: {
+          organizacaoId: req.usuario!.organizacaoId,
           titulo: `Analisar documento recebido: ${documento.nome}`,
           descricao: `${cliente.nome} enviou um documento para o escritório. Verificar e dar andamento.`,
           status: 'A_FAZER',

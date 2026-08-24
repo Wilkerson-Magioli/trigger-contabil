@@ -12,7 +12,7 @@ const { criarNotificacaoMock, salvarArquivoMock } = vi.hoisted(() => ({
 
 vi.mock('../src/prisma', async () => {
   const { prismaMock } = await import('./helpers/prismaMock');
-  return { prisma: prismaMock };
+  return { prisma: prismaMock, prismaSemEscopo: prismaMock };
 });
 vi.mock('../src/services/notificacaoAutomaticaService', () => ({
   criarNotificacaoAutomatica: criarNotificacaoMock,
@@ -64,6 +64,7 @@ describe('Documentos e automações', () => {
     expect(salvarArquivoMock).toHaveBeenCalledOnce();
     expect(prismaMock.documento.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
+        organizacaoId: 1,
         clienteId: 7,
         tipo: TipoDocumento.ENVIADO_PARA_CLIENTE,
         arquivo: 'arquivo-de-teste.pdf'
@@ -136,11 +137,50 @@ describe('Documentos e automações', () => {
     expect(prismaMock.tarefa.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
+          organizacaoId: 1,
           clienteId: 7,
           responsavelId: 5,
           criadoPorId: 5
         })
       })
     );
+  });
+
+  it('preserva o tenant depois do middleware de upload ao importar arquivo', async () => {
+    const token = tokenDeTeste(TipoAcesso.FUNCIONARIO, 9, 'admin@magioli.com', undefined, 2);
+    prismaMock.importacao.create.mockResolvedValue({ id: 60, organizacaoId: 2 });
+
+    const resposta = await request(app)
+      .post('/arquivos')
+      .set('Authorization', `Bearer ${token}`)
+      .attach('arquivo', Buffer.from('conteudo'), 'arquivo.pdf');
+
+    expect(resposta.status).toBe(201);
+    expect(prismaMock.importacao.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ organizacaoId: 2 })
+    }));
+  });
+
+  it('preserva o tenant ao exportar arquivo para cliente', async () => {
+    const token = tokenDeTeste(TipoAcesso.FUNCIONARIO, 9, 'admin@magioli.com', undefined, 2);
+    prismaMock.cliente.findUnique.mockResolvedValue({ id: 16, nome: 'Cliente B', email: 'cliente@b.com' });
+    prismaMock.documento.create.mockResolvedValue({ id: 61, nome: 'Arquivo B', organizacaoId: 2 });
+    prismaMock.importacao.create.mockResolvedValue({ id: 62, organizacaoId: 2 });
+    prismaMock.tarefa.create.mockResolvedValue({ id: 63, organizacaoId: 2 });
+
+    const resposta = await request(app)
+      .post('/arquivos/enviar-cliente')
+      .set('Authorization', `Bearer ${token}`)
+      .field('clienteId', '16')
+      .field('nome', 'Arquivo B')
+      .attach('arquivo', Buffer.from('conteudo'), 'arquivo-b.pdf');
+
+    expect(resposta.status).toBe(201);
+    expect(prismaMock.documento.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ organizacaoId: 2, clienteId: 16 })
+    }));
+    expect(prismaMock.importacao.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ organizacaoId: 2, clienteId: 16 })
+    }));
   });
 });

@@ -4,11 +4,16 @@ import { TipoNotificacao } from '@prisma/client';
 import { prisma } from '../prisma';
 import { AuthRequest } from '../middlewares/authMiddleware';
 import { criarNotificacaoAutomatica } from '../services/notificacaoAutomaticaService';
+import { validarClienteDoTenant, validarFuncionarioDoTenant } from '../services/tenantReferenceService';
+import { obterOrganizacaoId } from '../context/tenantContext';
 
 export async function criarTarefa(req: AuthRequest, res: Response) {
   try {
+    await validarClienteDoTenant(req.body.clienteId ? Number(req.body.clienteId) : undefined);
+    await validarFuncionarioDoTenant(req.body.responsavelId ? Number(req.body.responsavelId) : undefined);
     const tarefa = await prisma.tarefa.create({
       data: {
+        organizacaoId: obterOrganizacaoId()!,
         titulo: req.body.titulo,
         descricao: req.body.descricao,
         status: req.body.status || 'A_FAZER',
@@ -104,6 +109,9 @@ export async function listarKanban(req: AuthRequest, res: Response) {
 export async function atualizarTarefa(req: AuthRequest, res: Response) {
   try {
     const id = Number(req.params.id);
+
+    await validarClienteDoTenant(req.body.clienteId ? Number(req.body.clienteId) : undefined);
+    await validarFuncionarioDoTenant(req.body.responsavelId ? Number(req.body.responsavelId) : undefined);
 
     const tarefaAntes = await prisma.tarefa.findUnique({
       where: { id },

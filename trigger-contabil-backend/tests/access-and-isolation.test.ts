@@ -7,7 +7,7 @@ import { tokenDeTeste } from './helpers/auth';
 
 vi.mock('../src/prisma', async () => {
   const { prismaMock } = await import('./helpers/prismaMock');
-  return { prisma: prismaMock };
+  return { prisma: prismaMock, prismaSemEscopo: prismaMock };
 });
 
 import app from '../src/app';

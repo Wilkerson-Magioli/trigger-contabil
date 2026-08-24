@@ -2,6 +2,10 @@ import { vi } from 'vitest';
 
 export function criarPrismaMock() {
   return {
+    organizacao: {
+      findUnique: vi.fn(),
+      create: vi.fn()
+    },
     usuario: {
       findUnique: vi.fn(),
       findFirst: vi.fn(),

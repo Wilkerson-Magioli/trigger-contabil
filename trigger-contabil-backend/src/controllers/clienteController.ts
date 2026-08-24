@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { StatusCliente } from '@prisma/client';
 import { prisma } from '../prisma';
+import { obterOrganizacaoId } from '../context/tenantContext';
 import { consultarCnpj } from '../services/receitaFederalService';
 
 function limparCnpj(cnpj: string) {
@@ -151,6 +152,7 @@ export async function criarCliente(req: Request, res: Response) {
 
     const cliente = await prisma.cliente.create({
       data: {
+        organizacaoId: obterOrganizacaoId()!,
         nome:
           req.body.nome ||
           req.body.razaoSocial ||

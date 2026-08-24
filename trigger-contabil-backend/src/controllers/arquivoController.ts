@@ -5,6 +5,7 @@ import { prisma } from '../prisma';
 import { AuthRequest } from '../middlewares/authMiddleware';
 import { criarNotificacaoAutomatica } from '../services/notificacaoAutomaticaService';
 import { salvarArquivo } from '../services/storageService';
+import { validarClienteDoTenant } from '../services/tenantReferenceService';
 
 export async function importarArquivo(req: AuthRequest, res: Response) {
   try {
@@ -14,10 +15,13 @@ export async function importarArquivo(req: AuthRequest, res: Response) {
       return res.status(400).json({ erro: 'Arquivo não enviado.' });
     }
 
+    await validarClienteDoTenant(req.body.clienteId ? Number(req.body.clienteId) : undefined);
+
     const caminho = await salvarArquivo(file);
 
     const importacao = await prisma.importacao.create({
       data: {
+        organizacaoId: req.usuario!.organizacaoId,
         nomeArquivo: file.originalname,
         caminho,
         tipo: 'OUTROS',
@@ -98,6 +102,7 @@ export async function enviarArquivoParaCliente(
 
     const documento = await prisma.documento.create({
       data: {
+        organizacaoId: req.usuario!.organizacaoId,
         nome: req.body.nome || file.originalname,
         arquivo: caminho,
         tipo: TipoDocumento.ENVIADO_PARA_CLIENTE,
@@ -108,6 +113,7 @@ export async function enviarArquivoParaCliente(
 
     const importacao = await prisma.importacao.create({
       data: {
+        organizacaoId: req.usuario!.organizacaoId,
         nomeArquivo: file.originalname,
         caminho,
         tipo: 'OUTROS',
@@ -131,6 +137,7 @@ export async function enviarArquivoParaCliente(
 
     await prisma.tarefa.create({
       data: {
+        organizacaoId: req.usuario!.organizacaoId,
         titulo: `Acompanhar arquivo enviado: ${documento.nome}`,
         descricao: `Arquivo exportado para o cliente ${cliente.nome}. Verificar se houve retorno ou confirmação.`,
         status: 'A_FAZER',

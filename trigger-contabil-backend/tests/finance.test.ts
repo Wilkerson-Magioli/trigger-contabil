@@ -11,7 +11,7 @@ const { enviarNotificacaoMock } = vi.hoisted(() => ({
 
 vi.mock('../src/prisma', async () => {
   const { prismaMock } = await import('./helpers/prismaMock');
-  return { prisma: prismaMock };
+  return { prisma: prismaMock, prismaSemEscopo: prismaMock };
 });
 vi.mock('../src/services/notificacaoService', () => ({
   enviarNotificacao: enviarNotificacaoMock
@@ -27,6 +27,7 @@ describe('Financeiro', () => {
   });
 
   it('normaliza valor brasileiro ao criar lançamento', async () => {
+    prismaMock.cliente.findUnique.mockResolvedValue({ id: 7 });
     prismaMock.financeiro.create.mockResolvedValue({
       id: 1,
       descricao: 'Honorários',

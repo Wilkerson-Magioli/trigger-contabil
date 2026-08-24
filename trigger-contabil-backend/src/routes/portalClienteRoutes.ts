@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { TipoAcesso } from '@prisma/client';
 
-import { authMiddleware } from '../middlewares/authMiddleware';
+import { authMiddleware, restaurarTenantContext } from '../middlewares/authMiddleware';
 import { allowAccess } from '../middlewares/accessMiddleware';
 import { upload } from '../middlewares/uploadMiddleware';
 
@@ -28,6 +28,7 @@ router.get('/documentos', listarDocumentosCliente);
 router.post(
   '/documentos/enviar',
   upload.single('arquivo'),
+  restaurarTenantContext,
   enviarDocumentoAoEscritorio
 );
 

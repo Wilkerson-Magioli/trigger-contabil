@@ -91,162 +91,214 @@ enum TipoImportacao {
 }
 
 model Usuario {
-  id                  Int        @id @default(autoincrement())
+  id                  Int          @id @default(autoincrement())
   nome                String
   dataNascimento      DateTime?
   cfc                 String?
-  email               String     @unique
+  email               String       @unique
   senha               String
   tipoAcesso          TipoAcesso
   nivelAcesso         NivelAcesso?
-  senhaPrecisaAlterar Boolean    @default(false)
-  ativo               Boolean    @default(true)
-  criadoEm            DateTime   @default(now())
-  atualizadoEm        DateTime   @updatedAt
+  senhaPrecisaAlterar Boolean      @default(false)
+  ativo               Boolean      @default(true)
+  criadoEm            DateTime     @default(now())
+  atualizadoEm        DateTime     @updatedAt
+  organizacaoId       Int
 
-  cliente             Cliente?
-  tarefasCriadas      Tarefa[]   @relation("TarefasCriadas")
-  tarefasResponsavel  Tarefa[]   @relation("TarefasResponsavel")
-  notificacoes        Notificacao[]
-  comunicados         Comunicado[]
-  tokensRecuperacao   TokenRecuperacaoSenha[]
+  organizacao        Organizacao             @relation(fields: [organizacaoId], references: [id])
+  cliente            Cliente?
+  tarefasCriadas     Tarefa[]                @relation("TarefasCriadas")
+  tarefasResponsavel Tarefa[]                @relation("TarefasResponsavel")
+  notificacoes       Notificacao[]
+  comunicados        Comunicado[]
+  tokensRecuperacao  TokenRecuperacaoSenha[]
+
+  @@index([organizacaoId])
+}
+
+model Organizacao {
+  id           Int      @id @default(autoincrement())
+  nome         String
+  slug         String   @unique
+  ativo        Boolean  @default(true)
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  usuarios     Usuario[]
+  clientes     Cliente[]
+  tarefas      Tarefa[]
+  documentos   Documento[]
+  financeiros  Financeiro[]
+  notificacoes Notificacao[]
+  comunicados  Comunicado[]
+  importacoes  Importacao[]
 }
 
 model TokenRecuperacaoSenha {
-  id         Int       @id @default(autoincrement())
-  tokenHash  String    @unique
-  expiraEm   DateTime
-  usadoEm    DateTime?
-  criadoEm   DateTime  @default(now())
-  usuarioId  Int
-  usuario    Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  id        Int       @id @default(autoincrement())
+  tokenHash String    @unique
+  expiraEm  DateTime
+  usadoEm   DateTime?
+  criadoEm  DateTime  @default(now())
+  usuarioId Int
+  usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
 
   @@index([usuarioId, usadoEm])
   @@index([expiraEm])
 }
 
 model Cliente {
-  id                  Int           @id @default(autoincrement())
-  nome                String
-  email               String
-  telefone            String?
-  cnpj                String?       @unique
-  cpf                 String?       @unique
+  id       Int     @id @default(autoincrement())
+  nome     String
+  email    String
+  telefone String?
+  cnpj     String?
+  cpf      String?
 
-  razaoSocial         String?
-  nomeFantasia        String?
-  atividadePrincipal  String?
-  naturezaJuridica    String?
-  porte               String?
-  situacaoCadastral   String?
-  dataSituacao        DateTime?
+  razaoSocial        String?
+  nomeFantasia       String?
+  atividadePrincipal String?
+  naturezaJuridica   String?
+  porte              String?
+  situacaoCadastral  String?
+  dataSituacao       DateTime?
 
-  cep                 String?
-  logradouro          String?
-  numero              String?
-  complemento         String?
-  bairro              String?
-  municipio           String?
-  estado              String?
+  cep         String?
+  logradouro  String?
+  numero      String?
+  complemento String?
+  bairro      String?
+  municipio   String?
+  estado      String?
 
-  nicho               String?
-  regimeTributario    String?
-  status              StatusCliente @default(ATIVO)
-  usuarioId           Int?          @unique
-  criadoEm            DateTime      @default(now())
-  atualizadoEm        DateTime      @updatedAt
+  nicho            String?
+  regimeTributario String?
+  status           StatusCliente @default(ATIVO)
+  usuarioId        Int?          @unique
+  criadoEm         DateTime      @default(now())
+  atualizadoEm     DateTime      @updatedAt
+  organizacaoId    Int
 
-  usuario             Usuario?      @relation(fields: [usuarioId], references: [id])
-  tarefas             Tarefa[]
-  documentos          Documento[]
-  financeiros         Financeiro[]
-  importacoes         Importacao[]
+  organizacao Organizacao  @relation(fields: [organizacaoId], references: [id])
+  usuario     Usuario?     @relation(fields: [usuarioId], references: [id])
+  tarefas     Tarefa[]
+  documentos  Documento[]
+  financeiros Financeiro[]
+  importacoes Importacao[]
+
+  @@unique([organizacaoId, cnpj])
+  @@unique([organizacaoId, cpf])
+  @@index([organizacaoId])
 }
 
 model Tarefa {
-  id             Int              @id @default(autoincrement())
-  titulo         String
-  descricao      String?
-  status         StatusTarefa     @default(A_FAZER)
-  prioridade     PrioridadeTarefa @default(MEDIA)
-  dataLimite     DateTime?
-  clienteId      Int?
-  criadoPorId    Int
-  responsavelId  Int?
-  criadoEm       DateTime         @default(now())
-  atualizadoEm   DateTime         @updatedAt
+  id            Int              @id @default(autoincrement())
+  titulo        String
+  descricao     String?
+  status        StatusTarefa     @default(A_FAZER)
+  prioridade    PrioridadeTarefa @default(MEDIA)
+  dataLimite    DateTime?
+  clienteId     Int?
+  criadoPorId   Int
+  responsavelId Int?
+  criadoEm      DateTime         @default(now())
+  atualizadoEm  DateTime         @updatedAt
+  organizacaoId Int
 
-  cliente        Cliente? @relation(fields: [clienteId], references: [id])
-  criadoPor      Usuario  @relation("TarefasCriadas", fields: [criadoPorId], references: [id])
-  responsavel    Usuario? @relation("TarefasResponsavel", fields: [responsavelId], references: [id])
+  organizacao Organizacao @relation(fields: [organizacaoId], references: [id])
+  cliente     Cliente?    @relation(fields: [clienteId], references: [id])
+  criadoPor   Usuario     @relation("TarefasCriadas", fields: [criadoPorId], references: [id])
+  responsavel Usuario?    @relation("TarefasResponsavel", fields: [responsavelId], references: [id])
+
+  @@index([organizacaoId])
 }
 
 model Documento {
-  id          Int             @id @default(autoincrement())
-  nome        String
-  arquivo     String
-  tipo        TipoDocumento   @default(INTERNO)
-  status      String          @default("PENDENTE")
-  vencimento  DateTime?
+  id         Int           @id @default(autoincrement())
+  nome       String
+  arquivo    String
+  tipo       TipoDocumento @default(INTERNO)
+  status     String        @default("PENDENTE")
+  vencimento DateTime?
 
-  clienteId   Int
-  cliente     Cliente @relation(fields: [clienteId], references: [id])
+  clienteId Int
+  cliente   Cliente @relation(fields: [clienteId], references: [id])
 
-  criadoEm    DateTime         @default(now())
-  atualizadoEm DateTime        @updatedAt
+  criadoEm      DateTime    @default(now())
+  atualizadoEm  DateTime    @updatedAt
+  organizacaoId Int
+  organizacao   Organizacao @relation(fields: [organizacaoId], references: [id])
+
+  @@index([organizacaoId])
 }
 
 model Financeiro {
-  id           Int              @id @default(autoincrement())
-  descricao    String
-  documento    String?
-  valor        Decimal          @db.Decimal(10, 2)
-  vencimento   DateTime
-  pagamento    DateTime?
-  status       StatusFinanceiro @default(A_RECEBER)
-  clienteId    Int
-  criadoEm     DateTime         @default(now())
-  atualizadoEm DateTime         @updatedAt
+  id            Int              @id @default(autoincrement())
+  descricao     String
+  documento     String?
+  valor         Decimal          @db.Decimal(10, 2)
+  vencimento    DateTime
+  pagamento     DateTime?
+  status        StatusFinanceiro @default(A_RECEBER)
+  clienteId     Int
+  criadoEm      DateTime         @default(now())
+  atualizadoEm  DateTime         @updatedAt
+  organizacaoId Int
 
-  cliente      Cliente @relation(fields: [clienteId], references: [id])
+  organizacao Organizacao @relation(fields: [organizacaoId], references: [id])
+  cliente     Cliente     @relation(fields: [clienteId], references: [id])
+
+  @@index([organizacaoId])
 }
 
 model Notificacao {
-  id           Int             @id @default(autoincrement())
-  tipo         TipoNotificacao
-  mensagem     String
-  emailDestino String?
-  lida         Boolean         @default(false)
-  enviadaEmail Boolean         @default(false)
-  usuarioId    Int?
-  criadoEm     DateTime        @default(now())
+  id            Int             @id @default(autoincrement())
+  tipo          TipoNotificacao
+  mensagem      String
+  emailDestino  String?
+  lida          Boolean         @default(false)
+  enviadaEmail  Boolean         @default(false)
+  usuarioId     Int?
+  criadoEm      DateTime        @default(now())
+  organizacaoId Int
 
-  usuario      Usuario? @relation(fields: [usuarioId], references: [id])
+  organizacao Organizacao @relation(fields: [organizacaoId], references: [id])
+  usuario     Usuario?    @relation(fields: [usuarioId], references: [id])
+
+  @@index([organizacaoId])
 }
 
 model Comunicado {
-  id           Int               @id @default(autoincrement())
-  titulo       String
-  mensagem     String            @db.Text
-  publico      PublicoComunicado @default(TODOS_CLIENTES)
-  status       StatusComunicado  @default(RASCUNHO)
-  criadoPorId  Int
-  criadoEm     DateTime          @default(now())
-  enviadoEm    DateTime?
+  id            Int               @id @default(autoincrement())
+  titulo        String
+  mensagem      String            @db.Text
+  publico       PublicoComunicado @default(TODOS_CLIENTES)
+  status        StatusComunicado  @default(RASCUNHO)
+  criadoPorId   Int
+  criadoEm      DateTime          @default(now())
+  enviadoEm     DateTime?
+  organizacaoId Int
 
-  criadoPor    Usuario @relation(fields: [criadoPorId], references: [id])
+  organizacao Organizacao @relation(fields: [organizacaoId], references: [id])
+  criadoPor   Usuario     @relation(fields: [criadoPorId], references: [id])
+
+  @@index([organizacaoId])
 }
 
 model Importacao {
-  id           Int              @id @default(autoincrement())
-  nomeArquivo  String
-  caminho      String
-  tipo         TipoImportacao   @default(OUTROS)
-  status       StatusImportacao @default(PROCESSANDO)
-  erro         String?
-  origem       String?
-  clienteId    Int?
-  criadoEm     DateTime         @default(now())
+  id            Int              @id @default(autoincrement())
+  nomeArquivo   String
+  caminho       String
+  tipo          TipoImportacao   @default(OUTROS)
+  status        StatusImportacao @default(PROCESSANDO)
+  erro          String?
+  origem        String?
+  clienteId     Int?
+  criadoEm      DateTime         @default(now())
+  organizacaoId Int
 
-  cliente      Cliente? @relation(fields: [clienteId], references: [id])
+  organizacao Organizacao @relation(fields: [organizacaoId], references: [id])
+  cliente     Cliente?    @relation(fields: [clienteId], references: [id])
+
+  @@index([organizacaoId])
 }

@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { NivelAcesso, TipoAcesso } from '@prisma/client';
+import { executarNoTenant } from '../context/tenantContext';
 
 export type UsuarioAutenticado = {
   id: number;
@@ -8,6 +9,7 @@ export type UsuarioAutenticado = {
   tipoAcesso: TipoAcesso;
   nivelAcesso?: NivelAcesso | null;
   senhaPrecisaAlterar?: boolean;
+  organizacaoId: number;
 };
 
 export interface AuthRequest extends Request {
@@ -35,6 +37,10 @@ export function authMiddleware(
       process.env.JWT_SECRET as string
     ) as UsuarioAutenticado;
 
+    if (!decoded.organizacaoId) {
+      return res.status(401).json({ erro: 'Sessão sem organização. Faça login novamente.' });
+    }
+
     req.usuario = decoded;
 
     if (
@@ -47,10 +53,22 @@ export function authMiddleware(
       });
     }
 
-    next();
+    executarNoTenant(decoded.organizacaoId, next);
   } catch (error) {
     return res.status(401).json({
       erro: 'Token inválido'
     });
   }
+}
+
+export function restaurarTenantContext(
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) {
+  if (!req.usuario?.organizacaoId) {
+    return res.status(401).json({ erro: 'Organização não identificada na sessão.' });
+  }
+
+  executarNoTenant(req.usuario.organizacaoId, next);
 }

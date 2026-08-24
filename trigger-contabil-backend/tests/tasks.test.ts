@@ -11,7 +11,7 @@ const { criarNotificacaoMock } = vi.hoisted(() => ({
 
 vi.mock('../src/prisma', async () => {
   const { prismaMock } = await import('./helpers/prismaMock');
-  return { prisma: prismaMock };
+  return { prisma: prismaMock, prismaSemEscopo: prismaMock };
 });
 vi.mock('../src/services/notificacaoAutomaticaService', () => ({
   criarNotificacaoAutomatica: criarNotificacaoMock,
@@ -28,6 +28,8 @@ describe('Tarefas', () => {
   });
 
   it('cria tarefa com autor autenticado e notifica o responsável', async () => {
+    prismaMock.cliente.findUnique.mockResolvedValue({ id: 7 });
+    prismaMock.usuario.findFirst.mockResolvedValue({ id: 8 });
     prismaMock.tarefa.create.mockResolvedValue({
       id: 1,
       titulo: 'Conferir documento',
@@ -89,6 +91,7 @@ describe('Tarefas', () => {
   });
 
   it('atualiza e exclui uma tarefa', async () => {
+    prismaMock.usuario.findFirst.mockResolvedValue({ id: 8 });
     prismaMock.tarefa.findUnique.mockResolvedValue({
       id: 1,
       responsavelId: 8,

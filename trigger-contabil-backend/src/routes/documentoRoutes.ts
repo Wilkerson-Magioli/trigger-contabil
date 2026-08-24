@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authMiddleware } from '../middlewares/authMiddleware';
+import { authMiddleware, restaurarTenantContext } from '../middlewares/authMiddleware';
 import { requirePermission } from '../middlewares/accessMiddleware';
 import { Permissao } from '../config/permissions';
 import { upload } from '../middlewares/uploadMiddleware';
@@ -21,12 +21,14 @@ router.get('/', listarDocumentos);
 router.post(
   '/',
   upload.single('arquivo'),
+  restaurarTenantContext,
   criarDocumento
 );
 
 router.put(
   '/:id',
   upload.single('arquivo'),
+  restaurarTenantContext,
   atualizarDocumento
 );
 

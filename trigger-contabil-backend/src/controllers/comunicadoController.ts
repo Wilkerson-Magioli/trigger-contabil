@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { TipoNotificacao } from '@prisma/client';
 
 import { prisma } from '../prisma';
+import { obterOrganizacaoId } from '../context/tenantContext';
 import { AuthRequest } from '../middlewares/authMiddleware';
 import { criarNotificacaoAutomatica } from '../services/notificacaoAutomaticaService';
 
@@ -98,6 +99,7 @@ async function processarEnvioComunicado(
 
   await prisma.tarefa.create({
     data: {
+      organizacaoId: obterOrganizacaoId()!,
       titulo: `Acompanhar comunicado: ${comunicado.titulo}`,
       descricao: `Comunicado enviado para ${clientesComEmail.length} cliente(s). Verificar leitura e retorno, se necessário.`,
       status: 'A_FAZER',
@@ -133,6 +135,7 @@ export async function criarComunicado(req: AuthRequest, res: Response) {
 
     const comunicado = await prisma.comunicado.create({
       data: {
+        organizacaoId: obterOrganizacaoId()!,
         titulo: req.body.titulo,
         mensagem: req.body.mensagem,
         publico: req.body.publico || 'TODOS_CLIENTES',

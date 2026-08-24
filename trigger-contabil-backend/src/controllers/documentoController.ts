@@ -5,6 +5,7 @@ import { prisma } from '../prisma';
 import { AuthRequest } from '../middlewares/authMiddleware';
 import { criarNotificacaoAutomatica } from '../services/notificacaoAutomaticaService';
 import { salvarArquivo } from '../services/storageService';
+import { validarClienteDoTenant } from '../services/tenantReferenceService';
 import {
   normalizarTipoDocumento,
   normalizarVencimento
@@ -37,6 +38,7 @@ export async function criarDocumento(req: AuthRequest, res: Response) {
 
     const documento = await prisma.documento.create({
       data: {
+        organizacaoId: req.usuario!.organizacaoId,
         nome: req.body.nome || file?.originalname || 'Documento sem nome',
         arquivo,
         tipo: tipoDocumento,
@@ -64,6 +66,7 @@ export async function criarDocumento(req: AuthRequest, res: Response) {
 
         await prisma.tarefa.create({
           data: {
+            organizacaoId: req.usuario!.organizacaoId,
             titulo: `Acompanhar documento enviado: ${documento.nome}`,
             descricao: `Documento enviado para o cliente ${cliente.nome}. Acompanhar recebimento e retorno, se necessário.`,
             status: 'A_FAZER',
@@ -78,6 +81,7 @@ export async function criarDocumento(req: AuthRequest, res: Response) {
       if (tipoDocumento === 'INTERNO') {
         await prisma.tarefa.create({
           data: {
+            organizacaoId: req.usuario!.organizacaoId,
             titulo: `Analisar documento interno: ${documento.nome}`,
             descricao:
               'Documento interno cadastrado no sistema. Verificar, classificar e dar andamento, se necessário.',
@@ -145,6 +149,7 @@ export async function atualizarDocumento(req: AuthRequest, res: Response) {
     }
 
     const clienteId = req.body.clienteId ? Number(req.body.clienteId) : undefined;
+    await validarClienteDoTenant(clienteId);
     const file = req.file;
     const arquivo = file ? await salvarArquivo(file) : '';
 

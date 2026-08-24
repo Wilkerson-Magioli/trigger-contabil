@@ -1,6 +1,7 @@
 import { TipoNotificacao } from '@prisma/client';
 
 import { prisma } from '../prisma';
+import { obterOrganizacaoId } from '../context/tenantContext';
 import { sendEmail } from './emailService';
 
 type CriarNotificacaoAutomaticaParams = {
@@ -35,6 +36,7 @@ export async function criarNotificacaoAutomatica({
 
   let notificacao = await prisma.notificacao.create({
     data: {
+      organizacaoId: obterOrganizacaoId()!,
       tipo,
       mensagem,
       emailDestino: emailDestino || null,

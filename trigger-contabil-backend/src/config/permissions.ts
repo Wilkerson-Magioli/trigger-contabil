@@ -9,6 +9,7 @@ export enum Permissao {
   NOTIFICACOES = 'NOTIFICACOES',
   COMUNICADOS = 'COMUNICADOS',
   ARQUIVOS = 'ARQUIVOS',
+  RELATORIOS = 'RELATORIOS',
   USUARIOS = 'USUARIOS'
 }
 
@@ -22,7 +23,8 @@ const permissoesPorNivel: Record<NivelAcesso, ReadonlySet<Permissao>> = {
     Permissao.FINANCEIRO,
     Permissao.NOTIFICACOES,
     Permissao.COMUNICADOS,
-    Permissao.ARQUIVOS
+    Permissao.ARQUIVOS,
+    Permissao.RELATORIOS
   ]),
   [NivelAcesso.ASSISTENTE]: new Set([
     Permissao.DASHBOARD,

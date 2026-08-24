@@ -112,6 +112,25 @@ export async function abrirArquivoSeguro(caminho?: string | null) {
   }
 }
 
+export async function baixarArquivoAutenticado(endpoint: string, nomeArquivo: string) {
+  const token = buscarToken();
+  const response = await fetch(apiUrl(endpoint), {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new Error(data?.erro || "Erro ao baixar arquivo.");
+  }
+  const objetoUrl = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = objetoUrl;
+  link.download = nomeArquivo;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(objetoUrl);
+}
+
 export function salvarToken(token: string) {
   if (typeof window === "undefined") return;
   localStorage.setItem("token", token);

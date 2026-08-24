@@ -20,6 +20,7 @@ const menu = [
   { href: "/notificacoes", label: "Notificações", permissao: "NOTIFICACOES" },
   { href: "/comunicados", label: "Comunicados", permissao: "COMUNICADOS" },
   { href: "/arquivos", label: "Arquivos", permissao: "ARQUIVOS" },
+  { href: "/relatorios", label: "Relatórios", permissao: "RELATORIOS" },
   { href: "/usuarios", label: "Usuários", permissao: "USUARIOS" },
 ];
 

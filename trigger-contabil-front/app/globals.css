@@ -20,3 +20,33 @@ body {
 body {
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* As telas autenticadas reservam espaço para a navegação somente no desktop. */
+@media (max-width: 1023px) {
+  main.ml-\[260px\] {
+    margin-left: 0 !important;
+    padding: 5rem 1rem 1.5rem !important;
+  }
+
+  main.ml-\[260px\] h1 {
+    line-height: 1.15;
+  }
+
+  main.ml-\[260px\] table {
+    min-width: 720px;
+  }
+
+  main.ml-\[260px\] div.overflow-hidden:has(> table) {
+    overflow-x: auto;
+  }
+
+  main.ml-\[260px\] section {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 639px) {
+  main.ml-\[260px\] .rounded-3xl {
+    border-radius: 1rem;
+  }
+}

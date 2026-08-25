@@ -148,9 +148,9 @@ export default function RelatoriosPage() {
         </section>
 
         <section className="rounded-3xl bg-white p-6 shadow-sm">
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="mb-6 flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <div className="flex flex-wrap gap-2">{abas.map((aba) => <button key={aba.tipo} onClick={() => setTipo(aba.tipo)} className={`rounded-xl px-4 py-2 font-semibold ${tipo === aba.tipo ? 'bg-[#172E49] text-white' : 'bg-gray-100 text-gray-600'}`}>{aba.label}</button>)}</div>
-            <button onClick={exportar} className="flex items-center gap-2 rounded-xl border border-[#172E49] px-4 py-2 font-semibold text-[#172E49]"><Download size={17} /> Exportar Excel</button>
+            <button onClick={exportar} className="flex items-center justify-center gap-2 rounded-xl border border-[#172E49] px-4 py-2 font-semibold text-[#172E49]"><Download size={17} /> Exportar Excel</button>
           </div>
           {carregando ? <p className="py-12 text-center text-gray-500">Gerando relatório...</p> : <>
             <Grafico tipo={tipo} dados={dados} />

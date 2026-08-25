@@ -396,7 +396,7 @@ export default function FinanceiroPage() {
         </section>
 
         <section className="rounded-3xl bg-white p-6 shadow-sm">
-          <div className="mb-6 flex items-center justify-between">
+          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-2xl font-bold text-[#172E49]">
                 Lançamentos financeiros
@@ -418,7 +418,7 @@ export default function FinanceiroPage() {
             </button>
           </div>
 
-          <div className="mb-6 flex items-center justify-between gap-4">
+          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <input
               value={busca}
               onChange={(e) =>
@@ -606,8 +606,8 @@ export default function FinanceiroPage() {
         </section>
 
         {modalAberto && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6">
-            <div className="max-h-[95vh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-white p-8">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-6">
+            <div className="max-h-[95dvh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-white p-4 sm:p-8">
               <div className="mb-8 flex items-center justify-between">
                 <div>
                   <h2 className="text-2xl font-bold text-[#172E49]">

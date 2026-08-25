@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Menu, X } from "lucide-react";
 import {
   buscarUsuario,
   removerToken,
@@ -22,6 +23,7 @@ export function PortalClienteSidebar() {
   const router = useRouter();
 
   const [nomeCliente, setNomeCliente] = useState("Cliente");
+  const [menuAberto, setMenuAberto] = useState(false);
 
   useEffect(() => {
     const usuario = buscarUsuario();
@@ -31,6 +33,8 @@ export function PortalClienteSidebar() {
     }
   }, []);
 
+  useEffect(() => setMenuAberto(false), [pathname]);
+
   function sair() {
     removerToken();
     removerUsuario();
@@ -38,7 +42,14 @@ export function PortalClienteSidebar() {
   }
 
   return (
-    <aside className="fixed left-0 top-0 flex h-screen w-[260px] flex-col bg-[#172E49] px-7 py-12 text-white">
+    <>
+      <header className="fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between bg-[#172E49] px-4 text-white shadow-lg lg:hidden">
+        <div><p className="text-xl font-bold leading-none">Trigger.</p><p className="text-[10px] text-gray-300">Portal do cliente</p></div>
+        <button type="button" onClick={() => setMenuAberto(true)} aria-label="Abrir menu" className="rounded-lg p-2 hover:bg-white/10"><Menu size={25} /></button>
+      </header>
+      {menuAberto && <button type="button" aria-label="Fechar menu" onClick={() => setMenuAberto(false)} className="fixed inset-0 z-40 bg-black/50 lg:hidden" />}
+      <aside className={`fixed left-0 top-0 z-50 flex h-dvh w-[260px] flex-col overflow-y-auto bg-[#172E49] px-7 py-8 text-white transition-transform duration-200 lg:z-30 lg:h-screen lg:translate-x-0 lg:py-12 ${menuAberto ? "translate-x-0" : "-translate-x-full"}`}>
+      <button type="button" onClick={() => setMenuAberto(false)} aria-label="Fechar menu" className="absolute right-4 top-4 rounded-lg p-2 hover:bg-white/10 lg:hidden"><X size={22} /></button>
       <div className="mb-10">
         <h1 className="text-4xl font-bold leading-none">Trigger.</h1>
         <p className="mt-1 text-xs font-semibold text-gray-300">Contábil</p>
@@ -62,6 +73,7 @@ export function PortalClienteSidebar() {
             <Link
               key={item.href}
               href={item.href}
+              onClick={() => setMenuAberto(false)}
               className={`block rounded-md px-2 py-1 text-sm transition ${
                 ativo
                   ? "bg-white/10 font-bold text-white"
@@ -90,6 +102,7 @@ export function PortalClienteSidebar() {
         <p className="mt-5 text-xs text-gray-300">Trigger Contábil</p>
         <p className="text-xs text-gray-300">v1.0.0</p>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }

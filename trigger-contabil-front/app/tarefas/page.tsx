@@ -404,12 +404,12 @@ export default function TarefasPage() {
             + Nova tarefa
           </button>
 
-          <div className="flex gap-3">
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
             <input
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               placeholder="Buscar tarefa, cliente ou responsável..."
-              className="w-[280px] rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none"
+              className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none sm:w-[280px]"
             />
 
             <select
@@ -456,12 +456,7 @@ export default function TarefasPage() {
                       key={tarefa.id}
                       draggable
                       onDragStart={(e) => onDragStart(e, tarefa.id)}
-                      className={`flex flex-none cursor-grab flex-col overflow-hidden rounded-2xl border-l-4 ${coluna.faixa} bg-white p-4 shadow-sm transition hover:shadow-md`}
-                      style={{
-                        height: 390,
-                        minHeight: 390,
-                        maxHeight: 390,
-                      }}
+                      className={`flex min-h-[390px] flex-none cursor-grab flex-col overflow-hidden rounded-2xl border-l-4 ${coluna.faixa} bg-white p-4 shadow-sm transition hover:shadow-md xl:h-[390px] xl:min-h-[390px] xl:max-h-[390px]`}
                     >
                       <div className="mb-3 flex h-[48px] items-start justify-between gap-3 overflow-hidden">
                         <h4 className="line-clamp-2 text-base font-bold text-[#172E49]">
@@ -497,6 +492,20 @@ export default function TarefasPage() {
                         </p>
                       </div>
 
+                      <label className="mt-4 block text-xs font-semibold text-gray-500 xl:hidden">
+                        Alterar andamento
+                        <select
+                          value={tarefa.status}
+                          onChange={(event) => atualizarStatus(tarefa.id, event.target.value as StatusTarefa)}
+                          aria-label={`Alterar andamento da tarefa ${tarefa.titulo}`}
+                          className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm font-semibold text-[#172E49] outline-none focus:border-[#172E49]"
+                        >
+                          <option value="A_FAZER">A fazer</option>
+                          <option value="EM_ANDAMENTO">Em andamento</option>
+                          <option value="CONCLUIDO">Concluído</option>
+                        </select>
+                      </label>
+
                       <div className="mt-4 flex gap-2">
                         <button
                           type="button"
@@ -527,8 +536,8 @@ export default function TarefasPage() {
         </section>
 
         {modalCriarAberto && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6">
-            <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-6">
+            <div className="max-h-[95dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
               <div className="mb-5 flex items-center justify-between">
                 <div>
                   <h2 className="text-xl font-bold text-[#172E49]">
@@ -685,8 +694,8 @@ export default function TarefasPage() {
         )}
 
         {modalEdicaoAberto && tarefaEditando && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6">
-            <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-6">
+            <div className="max-h-[95dvh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
               <div className="mb-5 flex items-center justify-between">
                 <div>
                   <h2 className="text-xl font-bold text-[#172E49]">

@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { StatusCliente } from '@prisma/client';
-import { prisma } from '../prisma';
+import { prisma, prismaSemEscopo } from '../prisma';
 import { obterOrganizacaoId } from '../context/tenantContext';
 import { consultarCnpj } from '../services/receitaFederalService';
 
@@ -130,6 +130,14 @@ export async function consultarDadosCnpj(req: Request, res: Response) {
 
 export async function criarCliente(req: Request, res: Response) {
   try {
+    const organizacaoId = obterOrganizacaoId()!;
+    const [organizacao, totalClientes] = await Promise.all([
+      prismaSemEscopo.organizacao.findUnique({ where: { id: organizacaoId }, select: { limiteClientes: true } }),
+      prismaSemEscopo.cliente.count({ where: { organizacaoId, status: StatusCliente.ATIVO } })
+    ]);
+    if (organizacao && totalClientes >= organizacao.limiteClientes) {
+      return res.status(403).json({ erro: `Limite de ${organizacao.limiteClientes} clientes do plano atingido.` });
+    }
     let dadosCnpj: any = null;
 
     if (req.body.cnpj) {
@@ -152,7 +160,7 @@ export async function criarCliente(req: Request, res: Response) {
 
     const cliente = await prisma.cliente.create({
       data: {
-        organizacaoId: obterOrganizacaoId()!,
+        organizacaoId,
         nome:
           req.body.nome ||
           req.body.razaoSocial ||

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Building2, Plus, ShieldCheck, UsersRound } from "lucide-react";
+import { Plus, ShieldCheck, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { AuthLoading } from "../../components/AuthLoading";
@@ -30,14 +30,6 @@ export default function UsuariosPage() {
   const [alterandoId, setAlterandoId] = useState<number | null>(null);
   const [novo, setNovo] = useState({ nome: "", email: "", senha: "", nivelAcesso: "ASSISTENTE" as NivelAcesso });
   const [cadastrando, setCadastrando] = useState(false);
-  const [provisionando, setProvisionando] = useState(false);
-  const [novaOrganizacao, setNovaOrganizacao] = useState({
-    nome: "",
-    slug: "",
-    administradorNome: "",
-    administradorEmail: "",
-    administradorSenha: "",
-  });
 
   async function carregarFuncionarios() {
     const dados = await apiFetch("/usuarios/funcionarios");
@@ -95,23 +87,6 @@ export default function UsuariosPage() {
     }
   }
 
-  async function cadastrarOrganizacao(evento: React.FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    try {
-      setProvisionando(true);
-      await apiFetch("/organizacoes", {
-        method: "POST",
-        body: JSON.stringify(novaOrganizacao),
-      });
-      setNovaOrganizacao({ nome: "", slug: "", administradorNome: "", administradorEmail: "", administradorSenha: "" });
-      toast.success("Organização criada. Use o novo administrador para testar o isolamento.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Erro ao criar organização.");
-    } finally {
-      setProvisionando(false);
-    }
-  }
-
   if (carregandoAuth) return <AuthLoading />;
 
   return (
@@ -158,27 +133,6 @@ export default function UsuariosPage() {
           <p className="mt-3 text-xs text-gray-500">A senha deve ter 8 ou mais caracteres, com maiúscula, minúscula, número e caractere especial.</p>
           <button disabled={cadastrando} className="mt-4 rounded-xl bg-[#172E49] px-5 py-3 font-semibold text-white disabled:opacity-60">
             {cadastrando ? "Cadastrando..." : "Cadastrar funcionário"}
-          </button>
-        </form>
-
-        <form onSubmit={cadastrarOrganizacao} className="mb-8 rounded-3xl border border-blue-100 bg-blue-50/40 p-6 shadow-sm">
-          <div className="mb-5 flex items-center gap-3">
-            <Building2 className="text-[#172E49]" />
-            <div>
-              <h2 className="text-xl font-bold text-[#172E49]">Organização para teste Multi-Tenant</h2>
-              <p className="text-sm text-gray-500">Cria outro escritório e seu administrador inicial, sem compartilhar os dados atuais.</p>
-            </div>
-          </div>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-            <input required value={novaOrganizacao.nome} onChange={(e) => setNovaOrganizacao({ ...novaOrganizacao, nome: e.target.value })} placeholder="Nome do escritório" className="rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#172E49]" />
-            <input required value={novaOrganizacao.slug} onChange={(e) => setNovaOrganizacao({ ...novaOrganizacao, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") })} placeholder="escritorio-b" className="rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#172E49]" />
-            <input required value={novaOrganizacao.administradorNome} onChange={(e) => setNovaOrganizacao({ ...novaOrganizacao, administradorNome: e.target.value })} placeholder="Nome do administrador" className="rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#172E49]" />
-            <input required type="email" value={novaOrganizacao.administradorEmail} onChange={(e) => setNovaOrganizacao({ ...novaOrganizacao, administradorEmail: e.target.value })} placeholder="E-mail do administrador" className="rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#172E49]" />
-            <input required type="password" autoComplete="new-password" value={novaOrganizacao.administradorSenha} onChange={(e) => setNovaOrganizacao({ ...novaOrganizacao, administradorSenha: e.target.value })} placeholder="Senha forte" className="rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#172E49]" />
-          </div>
-          <p className="mt-3 text-xs text-gray-500">Função administrativa de provisionamento para validar a Etapa 7. Cadastro comercial e planos serão tratados na Etapa 10.</p>
-          <button disabled={provisionando} className="mt-4 rounded-xl bg-[#172E49] px-5 py-3 font-semibold text-white disabled:opacity-60">
-            {provisionando ? "Criando organização..." : "Criar organização de teste"}
           </button>
         </form>
 

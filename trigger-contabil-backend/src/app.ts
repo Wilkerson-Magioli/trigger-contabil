@@ -15,6 +15,8 @@ import portalClienteRoutes from './routes/portalClienteRoutes';
 import usuarioRoutes from './routes/usuarioRoutes';
 import organizacaoRoutes from './routes/organizacaoRoutes';
 import relatorioRoutes from './routes/relatorioRoutes';
+import saasRoutes from './routes/saasRoutes';
+import plataformaRoutes from './routes/plataformaRoutes';
 import { servirUpload } from './controllers/uploadController';
 import { authMiddleware } from './middlewares/authMiddleware';
 
@@ -65,6 +67,8 @@ app.use('/portal-cliente', portalClienteRoutes);
 app.use('/usuarios', usuarioRoutes);
 app.use('/organizacoes', organizacaoRoutes);
 app.use('/relatorios', relatorioRoutes);
+app.use('/saas', saasRoutes);
+app.use('/plataforma', plataformaRoutes);
 
 app.use((error: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
   if (!(error instanceof multer.MulterError)) return next(error);

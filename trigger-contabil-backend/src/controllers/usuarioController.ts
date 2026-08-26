@@ -3,7 +3,7 @@ import { NivelAcesso, TipoAcesso } from '@prisma/client';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 
-import { prisma } from '../prisma';
+import { prisma, prismaSemEscopo } from '../prisma';
 import { obterOrganizacaoId } from '../context/tenantContext';
 import { AuthRequest } from '../middlewares/authMiddleware';
 import { senhaForteSchema } from '../schemas/authSchemas';
@@ -22,6 +22,14 @@ const criarFuncionarioSchema = z.object({
 export async function criarFuncionario(req: AuthRequest, res: Response) {
   try {
     const dados = criarFuncionarioSchema.parse(req.body);
+    const organizacaoId = obterOrganizacaoId()!;
+    const [organizacao, totalUsuarios] = await Promise.all([
+      prismaSemEscopo.organizacao.findUnique({ where: { id: organizacaoId }, select: { limiteUsuarios: true } }),
+      prismaSemEscopo.usuario.count({ where: { organizacaoId, tipoAcesso: TipoAcesso.FUNCIONARIO, ativo: true } })
+    ]);
+    if (organizacao && totalUsuarios >= organizacao.limiteUsuarios) {
+      return res.status(403).json({ erro: `Limite de ${organizacao.limiteUsuarios} usuários do plano atingido.` });
+    }
     const existente = await prisma.usuario.findUnique({
       where: { email: dados.email }
     });
@@ -32,7 +40,7 @@ export async function criarFuncionario(req: AuthRequest, res: Response) {
 
     const funcionario = await prisma.usuario.create({
       data: {
-        organizacaoId: obterOrganizacaoId()!,
+        organizacaoId,
         nome: dados.nome,
         email: dados.email,
         senha: await bcrypt.hash(dados.senha, 12),

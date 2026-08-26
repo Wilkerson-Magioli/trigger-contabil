@@ -4,7 +4,8 @@ import jwt from 'jsonwebtoken';
 import {
   TipoAcesso,
   StatusCliente,
-  NivelAcesso
+  NivelAcesso,
+  StatusOrganizacao
 } from '@prisma/client';
 
 import { prisma, prismaSemEscopo } from '../prisma';
@@ -157,7 +158,7 @@ export async function login(req: Request, res: Response) {
       where: {
         email: dados.email
       },
-      include: { organizacao: { select: { id: true, nome: true, slug: true, ativo: true } } }
+      include: { organizacao: { select: { id: true, nome: true, slug: true, ativo: true, status: true, tipo: true, plano: true, testeAte: true } } }
     });
 
     if (!usuario) {
@@ -170,6 +171,14 @@ export async function login(req: Request, res: Response) {
       return res.status(403).json({
         erro: 'Usuário inativo.'
       });
+    }
+
+    if ([StatusOrganizacao.SUSPENSA, StatusOrganizacao.CANCELADA].includes(usuario.organizacao.status as any)) {
+      return res.status(403).json({ erro: 'Acesso da organização suspenso. Contate o suporte da Trigger Contábil.' });
+    }
+
+    if (usuario.organizacao.status === StatusOrganizacao.TESTE && usuario.organizacao.testeAte && usuario.organizacao.testeAte < new Date()) {
+      return res.status(403).json({ erro: 'O período de teste terminou. Ative um plano para continuar.' });
     }
 
     if (usuario.tipoAcesso !== dados.tipoAcesso) {
@@ -197,6 +206,7 @@ export async function login(req: Request, res: Response) {
         nivelAcesso: usuario.nivelAcesso,
         senhaPrecisaAlterar: usuario.senhaPrecisaAlterar,
         organizacaoId: usuario.organizacaoId
+        ,adminPlataforma: usuario.adminPlataforma
       },
       process.env.JWT_SECRET as string,
       {
@@ -216,6 +226,7 @@ export async function login(req: Request, res: Response) {
         tipoAcesso: usuario.tipoAcesso,
         nivelAcesso: usuario.nivelAcesso,
         senhaPrecisaAlterar: usuario.senhaPrecisaAlterar,
+        adminPlataforma: usuario.adminPlataforma,
         organizacao: usuario.organizacao
       }
     });

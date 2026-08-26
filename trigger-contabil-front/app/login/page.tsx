@@ -304,10 +304,10 @@ export default function LoginPage() {
           <p className="mt-6 text-center text-sm text-gray-600">
             Não tem cadastro?{" "}
             <a
-              href="/criar-conta"
+              href="/comece-agora"
               className="font-bold text-[#172E49]"
             >
-              Cadastre-se aqui
+              Cadastre seu escritório
             </a>
           </p>
 

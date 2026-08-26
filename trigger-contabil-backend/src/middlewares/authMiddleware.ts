@@ -1,7 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import { NivelAcesso, TipoAcesso } from '@prisma/client';
+import { NivelAcesso, StatusOrganizacao, TipoAcesso } from '@prisma/client';
 import { executarNoTenant } from '../context/tenantContext';
+import { prismaSemEscopo } from '../prisma';
 
 export type UsuarioAutenticado = {
   id: number;
@@ -10,13 +11,14 @@ export type UsuarioAutenticado = {
   nivelAcesso?: NivelAcesso | null;
   senhaPrecisaAlterar?: boolean;
   organizacaoId: number;
+  adminPlataforma?: boolean;
 };
 
 export interface AuthRequest extends Request {
   usuario?: UsuarioAutenticado;
 }
 
-export function authMiddleware(
+export async function authMiddleware(
   req: AuthRequest,
   res: Response,
   next: NextFunction
@@ -39,6 +41,17 @@ export function authMiddleware(
 
     if (!decoded.organizacaoId) {
       return res.status(401).json({ erro: 'Sessão sem organização. Faça login novamente.' });
+    }
+
+    const organizacao = await prismaSemEscopo.organizacao.findUnique({
+      where: { id: decoded.organizacaoId },
+      select: { ativo: true, status: true, testeAte: true }
+    });
+    if (organizacao && (!organizacao.ativo || organizacao.status === StatusOrganizacao.SUSPENSA || organizacao.status === StatusOrganizacao.CANCELADA)) {
+      return res.status(403).json({ erro: 'Acesso da organização suspenso.' });
+    }
+    if (organizacao?.status === StatusOrganizacao.TESTE && organizacao.testeAte && organizacao.testeAte < new Date()) {
+      return res.status(403).json({ erro: 'O período de teste terminou. Ative um plano para continuar.' });
     }
 
     req.usuario = decoded;

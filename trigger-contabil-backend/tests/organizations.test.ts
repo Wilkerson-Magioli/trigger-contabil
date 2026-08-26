@@ -11,34 +11,26 @@ vi.mock('../src/prisma', async () => {
 
 import app from '../src/app';
 
-describe('Organizações', () => {
-  const tokenAdmin = tokenDeTeste(
-    TipoAcesso.FUNCIONARIO,
-    1,
-    'admin@trigger.com',
-    NivelAcesso.ADMINISTRADOR,
-    1
-  );
-
+describe('Organizações SaaS', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('provisiona uma organização com administrador independente', async () => {
+  it('cadastra publicamente um escritório em teste com administrador independente', async () => {
     const tx = criarPrismaMock();
     prismaMock.organizacao.findUnique.mockResolvedValue(null);
     prismaMock.usuario.findUnique.mockResolvedValue(null);
-    tx.organizacao.create.mockResolvedValue({ id: 2, nome: 'Escritório B', slug: 'escritorio-b' });
+    tx.organizacao.create.mockResolvedValue({ id: 2, nome: 'Escritório B', slug: 'escritorio-b', testeAte: new Date() });
     tx.usuario.create.mockResolvedValue({ id: 20, nome: 'Admin B', email: 'admin@b.com', nivelAcesso: NivelAcesso.ADMINISTRADOR });
+    tx.auditoriaSaas.create.mockResolvedValue({ id: 1 });
     prismaMock.$transaction.mockImplementation(async (callback: Function) => callback(tx));
 
     const resposta = await request(app)
-      .post('/organizacoes')
-      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .post('/saas/cadastro')
       .send({
-        nome: 'Escritório B',
-        slug: 'escritorio-b',
+        escritorioNome: 'Escritório B',
         administradorNome: 'Admin B',
         administradorEmail: 'admin@b.com',
-        administradorSenha: 'SenhaForte#123'
+        administradorSenha: 'SenhaForte#123',
+        plano: 'ESSENCIAL'
       });
 
     expect(resposta.status).toBe(201);
@@ -47,19 +39,13 @@ describe('Organizações', () => {
     }));
   });
 
-  it('impede assistente de provisionar outra organização', async () => {
-    const tokenAssistente = tokenDeTeste(
-      TipoAcesso.FUNCIONARIO,
-      3,
-      'assistente@trigger.com',
-      NivelAcesso.ASSISTENTE,
-      1
-    );
+  it('remove a antiga rota técnica de provisionamento Multi-Tenant', async () => {
+    const tokenAdmin = tokenDeTeste(TipoAcesso.FUNCIONARIO, 1, 'admin@trigger.com', NivelAcesso.ADMINISTRADOR, 1);
     const resposta = await request(app)
       .post('/organizacoes')
-      .set('Authorization', `Bearer ${tokenAssistente}`)
+      .set('Authorization', `Bearer ${tokenAdmin}`)
       .send({});
-    expect(resposta.status).toBe(403);
+    expect(resposta.status).toBe(404);
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
 });

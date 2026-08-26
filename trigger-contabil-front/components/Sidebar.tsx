@@ -23,6 +23,7 @@ const menu = [
   { href: "/arquivos", label: "Arquivos", permissao: "ARQUIVOS" },
   { href: "/relatorios", label: "Relatórios", permissao: "RELATORIOS" },
   { href: "/usuarios", label: "Usuários", permissao: "USUARIOS" },
+  { href: "/assinatura", label: "Plano e assinatura", permissao: "USUARIOS" },
 ];
 
 export function Sidebar() {

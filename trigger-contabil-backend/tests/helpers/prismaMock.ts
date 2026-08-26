@@ -4,7 +4,10 @@ export function criarPrismaMock() {
   return {
     organizacao: {
       findUnique: vi.fn(),
-      create: vi.fn()
+      findMany: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      groupBy: vi.fn()
     },
     usuario: {
       findUnique: vi.fn(),
@@ -12,6 +15,7 @@ export function criarPrismaMock() {
       findMany: vi.fn(),
       create: vi.fn(),
       update: vi.fn()
+      ,count: vi.fn()
     },
     cliente: {
       findUnique: vi.fn(),
@@ -19,6 +23,7 @@ export function criarPrismaMock() {
       findMany: vi.fn(),
       create: vi.fn(),
       update: vi.fn()
+      ,count: vi.fn()
     },
     documento: {
       findUnique: vi.fn(),
@@ -64,6 +69,13 @@ export function criarPrismaMock() {
       findUnique: vi.fn(),
       create: vi.fn(),
       updateMany: vi.fn()
+    },
+    assinaturaSaas: {
+      update: vi.fn(),
+      aggregate: vi.fn()
+    },
+    auditoriaSaas: {
+      create: vi.fn()
     },
     $transaction: vi.fn()
   };

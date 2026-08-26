@@ -14,10 +14,14 @@ export type UsuarioLogado = {
   tipoAcesso: TipoAcesso;
   nivelAcesso?: NivelAcesso | null;
   senhaPrecisaAlterar?: boolean;
+  adminPlataforma?: boolean;
   organizacao?: {
     id: number;
     nome: string;
     slug: string;
+    status?: "TESTE" | "ATIVA" | "SUSPENSA" | "CANCELADA";
+    tipo?: "DEMONSTRACAO" | "CLIENTE";
+    plano?: "DEMONSTRACAO" | "ESSENCIAL" | "PROFISSIONAL";
   } | null;
 };
 

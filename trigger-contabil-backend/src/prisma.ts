@@ -5,7 +5,7 @@ export const prismaSemEscopo = new PrismaClient();
 
 const modelosComTenant = new Set([
   'Usuario', 'Cliente', 'Tarefa', 'Documento', 'Financeiro',
-  'Notificacao', 'Comunicado', 'Importacao'
+  'Notificacao', 'Comunicado', 'Importacao', 'FaturaSaas', 'AuditoriaSaas'
 ]);
 
 export function aplicarEscopoTenant(

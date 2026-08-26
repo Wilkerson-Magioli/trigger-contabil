@@ -23,4 +23,22 @@ export function validarConfiguracaoSegura() {
   if (!process.env.DATABASE_URL?.trim()) {
     throw new Error('DATABASE_URL não foi definida.');
   }
+
+  if (process.env.NODE_ENV === 'production') {
+    if (!process.env.FRONTEND_URL?.startsWith('https://')) {
+      throw new Error('FRONTEND_URL de produção deve usar HTTPS.');
+    }
+
+    if (process.env.STORAGE_PROVIDER !== 'r2') {
+      throw new Error('STORAGE_PROVIDER deve ser r2 em produção.');
+    }
+
+    for (const nome of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET']) {
+      if (!process.env[nome]?.trim()) throw new Error(`${nome} não foi definida.`);
+    }
+
+    if (process.env.EMAIL_ENABLED !== 'false' || process.env.MAIL_DISABLED !== 'true') {
+      throw new Error('E-mail deve permanecer desativado nesta versão de produção.');
+    }
+  }
 }

@@ -37,8 +37,19 @@ export function validarConfiguracaoSegura() {
       if (!process.env[nome]?.trim()) throw new Error(`${nome} não foi definida.`);
     }
 
-    if (process.env.EMAIL_ENABLED !== 'false' || process.env.MAIL_DISABLED !== 'true') {
-      throw new Error('E-mail deve permanecer desativado nesta versão de produção.');
+    const emailDesativado =
+      process.env.EMAIL_ENABLED === 'false' && process.env.MAIL_DISABLED === 'true';
+    const emailAtivado =
+      process.env.EMAIL_ENABLED === 'true' && process.env.MAIL_DISABLED === 'false';
+
+    if (!emailDesativado && !emailAtivado) {
+      throw new Error('EMAIL_ENABLED e MAIL_DISABLED possuem valores incompatíveis.');
+    }
+
+    if (emailAtivado && process.env.ALLOW_EMAIL_IN_PRODUCTION !== 'true') {
+      throw new Error(
+        'Para ativar e-mail em produção, defina ALLOW_EMAIL_IN_PRODUCTION=true explicitamente.'
+      );
     }
   }
 }

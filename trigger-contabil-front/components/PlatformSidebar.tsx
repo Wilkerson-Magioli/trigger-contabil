@@ -31,7 +31,7 @@ export function PlatformSidebar() {
       </nav>
 
       <div className="flex items-center gap-2 lg:block lg:border-t lg:border-white/20 lg:pt-5">
-        <a href="/login" target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-xl bg-emerald-400/15 px-3 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-400/25 lg:w-full lg:py-3">
+        <a href="/" target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-xl bg-emerald-400/15 px-3 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-400/25 lg:w-full lg:py-3">
           <ExternalLink size={16} /> <span className="hidden sm:inline">Acessar demonstração</span><span className="sm:hidden">Demo</span>
         </a>
         <button type="button" onClick={sair} className="mt-0 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-gray-200 hover:bg-white/10 lg:mt-3 lg:w-full lg:py-3">

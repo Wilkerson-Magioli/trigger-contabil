@@ -6,4 +6,5 @@ coverage
 backups
 .env
 uploads
+/tmp/
 .DS_Store

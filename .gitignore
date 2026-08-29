@@ -7,4 +7,5 @@ backups
 .env
 uploads
 /tmp/
+/output/
 .DS_Store

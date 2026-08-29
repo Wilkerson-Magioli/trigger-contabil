@@ -37,6 +37,10 @@ describe('Organizações SaaS', () => {
     expect(tx.usuario.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ organizacaoId: 2, nivelAcesso: NivelAcesso.ADMINISTRADOR })
     }));
+    expect(prismaMock.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      { maxWait: 5000, timeout: 15000 }
+    );
   });
 
   it('remove a antiga rota técnica de provisionamento Multi-Tenant', async () => {

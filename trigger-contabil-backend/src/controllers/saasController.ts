@@ -49,6 +49,9 @@ export async function cadastrarEscritorio(req: Request, res: Response) {
     const fimTeste = new Date(inicioTeste);
     fimTeste.setDate(fimTeste.getDate() + DIAS_TESTE_GRATUITO);
     const slug = await gerarSlug(dados.escritorioNome);
+    // O hash é uma operação de CPU e não deve consumir o tempo limitado da
+    // transação interativa com o banco remoto.
+    const senhaHash = await bcrypt.hash(dados.administradorSenha, 12);
 
     const organizacao = await prismaSemEscopo.$transaction(async (tx) => {
       const criada = await tx.organizacao.create({
@@ -62,13 +65,13 @@ export async function cadastrarEscritorio(req: Request, res: Response) {
       });
       const usuario = await tx.usuario.create({
         data: { organizacaoId: criada.id, nome: dados.administradorNome, email,
-          senha: await bcrypt.hash(dados.administradorSenha, 12), tipoAcesso: TipoAcesso.FUNCIONARIO,
+          senha: senhaHash, tipoAcesso: TipoAcesso.FUNCIONARIO,
           nivelAcesso: NivelAcesso.ADMINISTRADOR }
       });
       await tx.auditoriaSaas.create({ data: { organizacaoId: criada.id, usuarioId: usuario.id,
         acao: 'CADASTRO_COMERCIAL', entidade: 'Organizacao', entidadeId: String(criada.id), detalhes: { plano: dados.plano } } });
       return criada;
-    });
+    }, { maxWait: 5000, timeout: 15000 });
     return res.status(201).json({ mensagem: 'Escritório criado. Seu teste gratuito já começou.', organizacao: { nome: organizacao.nome, slug: organizacao.slug, testeAte: organizacao.testeAte } });
   } catch (error) {
     return res.status(400).json({ erro: error instanceof Error ? error.message : 'Erro ao cadastrar escritório.' });

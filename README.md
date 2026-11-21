@@ -6,21 +6,21 @@ O Trigger Contábil foi desenvolvido no **Projeto de Desenvolvimento II (PD2)** 
 
 ## 📑 Sumário
 
-- [Visão geral](#visão-geral)
-- [Principais funcionalidades](#principais-funcionalidades)
-- [Perfis de acesso](#perfis-de-acesso)
-- [Arquitetura e tecnologias](#arquitetura-e-tecnologias)
-- [Estrutura do repositório](#estrutura-do-repositório)
-- [Uso do sistema](#uso-do-sistema)
-- [Credenciais para avaliação](#credenciais-para-avaliação)
-- [Execução local](#execução-local)
-- [Variáveis de ambiente](#variáveis-de-ambiente)
-- [Testes e verificação](#testes-e-verificação)
-- [Segurança e isolamento](#segurança-e-isolamento)
-- [Implantação](#implantação)
-- [Documentação](#documentação)
-- [Depoimento e validação com usuário real](#depoimento-e-validação-com-usuário-real)
-- [Autor](#autor)
+- [Visão geral](#-visão-geral)
+- [Principais funcionalidades](#-principais-funcionalidades)
+- [Perfis de acesso](#-perfis-de-acesso)
+- [Arquitetura e tecnologias](#-arquitetura-e-tecnologias)
+- [Estrutura do repositório](#-estrutura-do-repositório)
+- [Uso do sistema](#-uso-do-sistema)
+- [Credenciais para avaliação](#-credenciais-para-avaliação)
+- [Execução local](#-execução-local)
+- [Variáveis de ambiente](#-variáveis-de-ambiente)
+- [Testes e verificação](#-testes-e-verificação)
+- [Segurança e isolamento](#-segurança-e-isolamento)
+- [Implantação](#-implantação)
+- [Documentação](#-documentação)
+- [Depoimento e validação com usuário real](#-depoimento-e-validação-com-usuário-real)
+- [Autor](#-autor)
 
 ## 🎯 Visão geral
 

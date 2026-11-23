@@ -1,9 +1,10 @@
 ﻿## 👨‍🎓 Autor
 
 **Wilkerson Magioli**  
-Curso de Análise e Desenvolvimento de Sistemas — Senac
 
-Projeto acadêmico desenvolvido para o componente - Projeto de Desenvolvimento II (PD2).
+Curso de Análise e Desenvolvimento de Sistemas — UNISENAC - Pelotas-RS
+
+Projeto de Desenvolvimento II 
 
 # 🧾 Trigger Contábil
 

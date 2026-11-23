@@ -1,4 +1,11 @@
-﻿# 🧾 Trigger Contábil — PD2
+﻿## 👨‍🎓 Autor
+
+**Wilkerson Magioli**  
+Curso de Análise e Desenvolvimento de Sistemas — Senac
+
+Projeto acadêmico desenvolvido para o componente - Projeto de Desenvolvimento II (PD2).
+
+# 🧾 Trigger Contábil
 
 Plataforma web **SaaS multi-tenant** para centralizar a gestão de escritórios contábeis. O sistema reúne clientes, tarefas, prazos, documentos, arquivos, lançamentos financeiros, notificações, comunicados, relatórios e administração comercial em um único ambiente.
 
@@ -257,10 +264,4 @@ O frontend e o backend são implantados separadamente. As URLs, segredos e crede
 
 *Avaliação do sistema por usuário real da Pivvo Contábil.*
 
-## 👨‍🎓 Autor
-
-**Wilkerson Magioli**  
-Curso de Análise e Desenvolvimento de Sistemas — Senac
-
-Projeto acadêmico desenvolvido para o componente **Projeto de Desenvolvimento II (PD2)**.
 

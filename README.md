@@ -18,6 +18,7 @@ O Trigger Contábil foi desenvolvido no **Projeto de Desenvolvimento II (PD2)** 
 - [Principais funcionalidades](#-principais-funcionalidades)
 - [Perfis de acesso](#-perfis-de-acesso)
 - [Arquitetura e tecnologias](#-arquitetura-e-tecnologias)
+  - [Diagramas do sistema](#-diagramas-do-sistema)
 - [Estrutura do repositório](#-estrutura-do-repositório)
 - [Uso do sistema](#-uso-do-sistema)
 - [Credenciais para avaliação](#-credenciais-para-avaliação)

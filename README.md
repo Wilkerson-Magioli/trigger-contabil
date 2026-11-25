@@ -72,17 +72,6 @@ A aplicação adota uma arquitetura multi-tenant com banco compartilhado. Cada o
 
 ## 🏗️ Arquitetura e tecnologias
 
-```mermaid
-flowchart LR
-    U[Usuários] --> F[Frontend Next.js]
-    F --> A[API REST Express]
-    A --> P[Prisma ORM]
-    P --> M[(MySQL / Aiven)]
-    A --> R[(Cloudflare R2)]
-    A --> C[Serviço de consulta de CNPJ]
-    A --> E[Serviço de e-mail]
-```
-
 ## 💻 Execução local
 
 ### 📋 Pré-requisitos
@@ -192,21 +181,61 @@ Consulte também [`trigger-contabil-backend/R2_SETUP.md`](trigger-contabil-backe
 
 ### ⚙️ Backend
 
+Para executar a suíte automatizada:
+
 ```bash
 cd trigger-contabil-backend
 npm test
+```
+
+Para verificar também a compilação TypeScript:
+
+```bash
 npm run build
 ```
 
-Para acompanhar os testes durante o desenvolvimento:
+Durante o desenvolvimento, os testes podem ser executados continuamente:
 
 ```bash
 npm run test:watch
 ```
 
-A suíte cobre autenticação, níveis de acesso, isolamento entre organizações, tarefas, financeiro, relatórios, documentos, automações e recuperação de senha.
+A suíte utiliza **Vitest** e **Supertest** e cobre os seguintes aspectos:
+
+- autenticação e validação de credenciais;
+- níveis de acesso de administrador, contador, assistente e cliente;
+- isolamento dos dados entre organizações;
+- proteção das rotas e dos arquivos do portal do cliente;
+- cadastro e gerenciamento de tarefas;
+- lançamentos e resumos financeiros;
+- relatórios e exportação para Excel;
+- documentos, importações e automações;
+- cadastro de organizações SaaS;
+- recuperação e redefinição segura de senha.
+
+#### Resultado da última execução
+
+Execução realizada em **25 de novembro de 2026**:
+
+| Métrica | Resultado |
+|---|---|
+| Arquivos de teste | 10 aprovados |
+| Testes executados | 43 |
+| Testes aprovados | 43 |
+| Testes com falha | 0 |
+| Taxa de aprovação | 100% |
+| Duração | 4,36 segundos |
+| Ferramenta | Vitest 4.1.11 |
+
+```text
+Test Files  10 passed (10)
+Tests       43 passed (43)
+Duration    4.36s
+```
 
 ### 🖥️ Frontend
+
+Para verificar a compilação e a validação dos tipos do frontend:
 
 ```bash
 cd trigger-contabil-front
@@ -215,17 +244,48 @@ npm run build
 
 ## 🔒 Segurança e isolamento
 
-- Senhas armazenadas com hash bcrypt.
-- Política de senha forte e alteração de credenciais provisórias.
-- Sessões protegidas por JWT.
-- Limitação de tentativas de login e recuperação de senha.
-- Recuperação com token de uso único, expiração e armazenamento somente do hash.
-- Controle de acesso no backend por tipo de usuário e papel.
-- Contexto de organização propagado até o Prisma.
-- Filtro automático de `organizacaoId` nas entidades multi-tenant.
-- Downloads autenticados e URLs temporárias para objetos armazenados no R2.
-- Validação de arquivos, tamanho de uploads, CORS e cabeçalhos HTTP de segurança.
-- Validação das configurações obrigatórias na inicialização em produção.
+### 🔐 Autenticação e controle de acesso
+
+- As senhas são armazenadas utilizando hash bcrypt.
+- A aplicação exige senhas fortes e permite marcar credenciais provisórias para alteração obrigatória no primeiro acesso.
+- As sessões são protegidas por JWT.
+- O backend valida o tipo de usuário e o nível de acesso antes de permitir operações protegidas.
+- As tentativas de autenticação e recuperação de senha são limitadas.
+- A recuperação de senha utiliza tokens de uso único, com expiração, e armazena somente o hash do token.
+- Downloads exigem autenticação e os arquivos armazenados no Cloudflare R2 são disponibilizados por URLs temporárias.
+
+### 🏢 Isolamento entre organizações
+
+O Trigger Contábil utiliza uma arquitetura **SaaS multi-tenant com banco de dados compartilhado**. Os registros das organizações permanecem no mesmo banco MySQL, mas as entidades operacionais possuem o campo `organizacaoId`, que identifica a qual escritório cada registro pertence.
+
+O isolamento é aplicado em diferentes camadas:
+
+1. **Identificação da organização na autenticação:** após o login, o JWT contém o `organizacaoId` do usuário. O middleware valida o token, verifica se a organização está ativa e impede o acesso de organizações suspensas, canceladas ou com período de teste expirado.
+
+2. **Contexto por requisição:** o backend utiliza `AsyncLocalStorage` para manter o `organizacaoId` durante toda a requisição, sem compartilhar o contexto entre usuários atendidos simultaneamente.
+
+3. **Filtro automático no Prisma:** uma extensão do Prisma acrescenta o `organizacaoId` às consultas, alterações e exclusões dos modelos multi-tenant. Nas inclusões, o identificador da organização é definido pelo servidor, impedindo que o cliente escolha ou substitua esse valor.
+
+4. **Validação de relacionamentos:** antes de relacionar tarefas, documentos, arquivos ou lançamentos financeiros a clientes e funcionários, o backend confirma que os registros pertencem à mesma organização autenticada.
+
+5. **Restrições no banco:** as tabelas operacionais possuem chaves estrangeiras e índices por `organizacaoId`. Dados como CNPJ e CPF são únicos dentro de cada organização, permitindo que escritórios diferentes cadastrem o mesmo cliente sem compartilhar seus registros.
+
+6. **Uploads e downloads:** após o processamento de arquivos, o contexto da organização é restaurado antes da execução das regras de negócio. Downloads do portal também verificam se o arquivo pertence ao cliente e à organização autenticados.
+
+7. **Modelos globais separados:** informações administrativas da plataforma, como organizações e configurações globais, não recebem o mesmo filtro automático e são acessíveis somente pelas rotas protegidas da Administração SaaS.
+
+### ✅ Verificação automatizada do isolamento
+
+A suíte automatizada verifica, entre outros comportamentos:
+
+- inclusão automática do `organizacaoId` em leituras, alterações e exclusões;
+- impedimento da substituição manual do tenant durante a criação de dados;
+- preservação do contexto após middlewares de upload;
+- bloqueio do acesso de clientes a registros de outras contas;
+- bloqueio da exclusão e do download de documentos de outro cliente;
+- separação entre rotas de funcionários e do portal do cliente.
+
+Além do isolamento multi-tenant, o sistema possui validação de arquivos, limite de tamanho de uploads, configuração de CORS, cabeçalhos HTTP de segurança e validação das configurações obrigatórias durante a inicialização em produção.
 
 ## 🚀 Implantação
 

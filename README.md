@@ -1,4 +1,4 @@
-﻿## 👨‍🎓 Autor
+## 👨‍🎓 Autor
 
 **Wilkerson Magioli**  
 
@@ -71,6 +71,120 @@ A aplicação adota uma arquitetura multi-tenant com banco compartilhado. Cada o
 | Plataforma | Administrador SaaS | Organizações, planos, status, indicadores e auditoria |
 
 ## 🏗️ Arquitetura e tecnologias
+
+### Diagrama de arquitetura
+
+![Diagrama de arquitetura do Trigger Contábil](documentacao/diagrama-arquitetura.png)
+
+### 🗺️ Diagramas do sistema
+
+Os diagramas apresentam, de forma complementar, as interações dos usuários com a plataforma e a estrutura relacional do banco de dados. As imagens são carregadas diretamente a partir do repositório.
+
+#### Diagrama de casos de uso
+
+![Diagrama de casos de uso do Trigger Contábil](documentacao/diagrama-casos-de-uso-pd2.png)
+
+#### Diagrama entidade-relacionamento (ER)
+
+![Diagrama entidade-relacionamento do Trigger Contábil](documentacao/diagrama-er-trigger-contabil.png)
+
+### 🖥️ Frontend
+
+- Next.js 16 e React 19
+- TypeScript
+- Tailwind CSS
+- Recharts
+- `@hello-pangea/dnd`
+- Sonner e Lucide React
+
+### ⚙️ Backend
+
+- Node.js, Express 5 e TypeScript
+- Prisma ORM
+- MySQL
+- JWT e bcrypt
+- Zod
+- Multer
+- ExcelJS e Sharp
+- AWS SDK para integração com Cloudflare R2
+- Nodemailer
+
+### ✅ Qualidade
+
+- Vitest
+- Supertest
+- ESLint
+- Compilação tipada do frontend e do backend
+
+## 📁 Estrutura do repositório
+
+```text
+trigger-contabil/
+├── trigger-contabil-front/       # Aplicação Next.js
+│   ├── app/                      # Páginas e rotas da interface
+│   ├── components/               # Componentes reutilizáveis
+│   ├── hooks/                    # Hooks de autenticação
+│   ├── services/                 # Comunicação com a API e permissões
+│   └── types/                    # Tipos compartilhados no frontend
+├── trigger-contabil-backend/     # API REST Express
+│   ├── prisma/                   # Schema e migrações do banco
+│   ├── src/
+│   │   ├── config/               # Segurança, permissões, SaaS e e-mail
+│   │   ├── context/              # Contexto multi-tenant
+│   │   ├── controllers/          # Regras dos módulos
+│   │   ├── middlewares/          # Autenticação, acesso, upload e limites
+│   │   ├── routes/               # Endpoints da API
+│   │   └── services/             # R2, e-mail, CNPJ e automações
+│   └── tests/                    # Testes automatizados
+├── documentacao/                 # Diagramas e materiais do projeto
+└── README.md
+```
+
+## 📅 Uso do Sistema
+
+Forma de uso do **Trigger Contábil — PD2**.
+
+- **Repositório no GitLab:** <https://gitlab.com/senac-projetos-de-desenvolvimento/2026-1-wilkerson/trigger-contabil/>  
+
+- **Apresentação Final:** <https://canva.link/yyhhdhz5umkt5cz>
+
+
+### 🔗 Acesso ao sistema
+
+- **Administração SaaS:** <https://trigger-contabil-front.vercel.app/admin/login>
+- **Demonstração como escritório de contabilidade Trigger Contábil:** <https://trigger-contabil-front.vercel.app/>
+
+O sistema possui três áreas de acesso:
+
+- **Funcionário:** área interna do escritório contábil.
+- **Cliente:** portal restrito aos clientes do escritório.
+- **Administrador SaaS:** administração comercial da plataforma Trigger Contábil.
+
+## 🧪 Testar o Trigger Contábil
+
+> [!IMPORTANT]
+> O ambiente público destina-se exclusivamente à demonstração e à avaliação acadêmica do projeto. Utilize somente dados fictícios e não envie documentos ou informações pessoais reais.
+
+### 🧪 Organização de demonstração como escritório de contabilidade Trigger Contábil
+
+#### 👨‍💼 Contas de funcionários
+
+| E-mail | Senha | Perfil |
+|---|---|---|
+| `mateus@trigger.com` | `Mateus1268#$` | Administrador |
+| `gabriela@trigger.com` | `Gabriela1268#$` | Contador |
+| `kiko@trigger.com` | `Metropolis1268#$` | Assistente |
+| `tauana@trigger.com` | `Metropolis1268#$` | Assistente |
+
+#### 👤 Conta de cliente
+
+| E-mail | Senha | Cliente |
+|---|---|---|
+| `ministeriopaovivo@gmail.com` | `Metropolis1268#$` | Ministério Pão Vivo |
+
+### 🛡️ Administração SaaS
+
+O acesso à Administração SaaS não possui credenciais públicas por motivos de segurança. Esse perfil tem privilégios globais sobre organizações, planos, assinaturas, indicadores e auditorias da plataforma. Quando necessário para avaliação acadêmica, as credenciais são fornecidas diretamente ao avaliador por um canal privado.
 
 ## 💻 Execução local
 

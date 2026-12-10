@@ -17,8 +17,8 @@ O Trigger Contábil foi desenvolvido no **Projeto de Desenvolvimento II (PD2)** 
 - [Visão geral](#-visão-geral)
 - [Principais funcionalidades](#-principais-funcionalidades)
 - [Perfis de acesso](#-perfis-de-acesso)
-- [Arquitetura e tecnologias](#-arquitetura-e-tecnologias)
-  - [Diagramas do sistema](#-diagramas-do-sistema)
+- [Arquitetura e tecnologias](#arquitetura-e-tecnologias)
+  - [Diagramas do sistema](#diagramas-do-sistema)
 - [Estrutura do repositório](#-estrutura-do-repositório)
 - [Uso do sistema](#-uso-do-sistema)
 - [Credenciais para avaliação](#-credenciais-para-avaliação)
@@ -70,12 +70,14 @@ A aplicação adota uma arquitetura multi-tenant com banco compartilhado. Cada o
 | Portal | Cliente | Perfil, documentos, notificações e comunicados próprios |
 | Plataforma | Administrador SaaS | Organizações, planos, status, indicadores e auditoria |
 
+<a name="arquitetura-e-tecnologias"></a>
 ## 🏗️ Arquitetura e tecnologias
 
 ### Diagrama de arquitetura
 
 ![Diagrama de arquitetura do Trigger Contábil](documentacao/diagrama-arquitetura.png)
 
+<a name="diagramas-do-sistema"></a>
 ### 🗺️ Diagramas do sistema
 
 Os diagramas apresentam, de forma complementar, as interações dos usuários com a plataforma e a estrutura relacional do banco de dados. As imagens são carregadas diretamente a partir do repositório.

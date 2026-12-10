@@ -144,7 +144,7 @@ trigger-contabil/
 
 Forma de uso do **Trigger Contábil — PD2**.
 
-- **Repositório no GitLab:** <https://gitlab.com/senac-projetos-de-desenvolvimento/2026-1-wilkerson/trigger-contabil/>  
+- **Repositório no GitHub:** <https://github.com/Wilkerson-Magioli/trigger-contabil>  
 
 - **Apresentação Final:** <https://canva.link/yyhhdhz5umkt5cz>
 
@@ -198,7 +198,7 @@ O acesso à Administração SaaS não possui credenciais públicas por motivos d
 ### 1️⃣ Clonar o repositório
 
 ```bash
-git clone https://gitlab.com/senac-projetos-de-desenvolvimento/2026-1-wilkerson/trigger-contabil.git
+git clone https://github.com/Wilkerson-Magioli/trigger-contabil.git
 cd trigger-contabil
 ```
 

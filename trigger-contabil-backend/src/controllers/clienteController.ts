@@ -296,14 +296,15 @@ export async function pesquisarClientes(req: Request, res: Response) {
       return res.json([]);
     }
 
-    const clientes = await prisma.cliente.findMany({
+    const normalizarBusca = (valor?: string | null) => String(valor || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLocaleLowerCase('pt-BR');
+
+    const termoNormalizado = normalizarBusca(termo);
+    const clientesAtivos = await prisma.cliente.findMany({
       where: {
-        status: StatusCliente.ATIVO,
-        OR: [
-          { nome: { contains: termo } },
-          { razaoSocial: { contains: termo } },
-          { nomeFantasia: { contains: termo } }
-        ]
+        status: StatusCliente.ATIVO
       },
       select: {
         id: true,
@@ -311,11 +312,13 @@ export async function pesquisarClientes(req: Request, res: Response) {
         razaoSocial: true,
         nomeFantasia: true
       },
-      orderBy: {
-        nome: 'asc'
-      },
-      take: limite
+      orderBy: { nome: 'asc' }
     });
+
+    const clientes = clientesAtivos
+      .filter((cliente) => [cliente.nome, cliente.razaoSocial, cliente.nomeFantasia]
+        .some((campo) => normalizarBusca(campo).includes(termoNormalizado)))
+      .slice(0, limite);
 
     return res.json(clientes);
   } catch (error) {

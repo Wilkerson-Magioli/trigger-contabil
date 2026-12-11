@@ -120,9 +120,14 @@ export default function PortalClienteDashboardPage() {
       await carregarDashboard();
     } catch (error) {
       console.error(error);
-      toast.error("Erro ao enviar documento.", {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Erro ao enviar documento. Verifique o formato e o limite de 10 MB.",
+        {
         id: toastId,
-      });
+        }
+      );
     }
   }
 

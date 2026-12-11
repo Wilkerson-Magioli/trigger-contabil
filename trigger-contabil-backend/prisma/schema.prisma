@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -145,26 +145,26 @@ model Usuario {
   notificacoes       Notificacao[]
   comunicados        Comunicado[]
   tokensRecuperacao  TokenRecuperacaoSenha[]
-  auditorias          AuditoriaSaas[]
+  auditorias         AuditoriaSaas[]
 
   @@index([organizacaoId])
 }
 
 model Organizacao {
-  id           Int      @id @default(autoincrement())
-  nome         String
-  slug         String   @unique
-  ativo        Boolean  @default(true)
-  tipo         TipoOrganizacao   @default(CLIENTE)
-  status       StatusOrganizacao @default(TESTE)
-  plano        PlanoSaas         @default(ESSENCIAL)
-  testeAte     DateTime?
-  limiteUsuarios Int             @default(3)
-  limiteClientes Int             @default(50)
-  documento    String?
-  emailCobranca String?
-  criadoEm     DateTime @default(now())
-  atualizadoEm DateTime @updatedAt
+  id             Int               @id @default(autoincrement())
+  nome           String
+  slug           String            @unique
+  ativo          Boolean           @default(true)
+  tipo           TipoOrganizacao   @default(CLIENTE)
+  status         StatusOrganizacao @default(TESTE)
+  plano          PlanoSaas         @default(ESSENCIAL)
+  testeAte       DateTime?
+  limiteUsuarios Int               @default(3)
+  limiteClientes Int               @default(50)
+  documento      String?
+  emailCobranca  String?
+  criadoEm       DateTime          @default(now())
+  atualizadoEm   DateTime          @updatedAt
 
   usuarios     Usuario[]
   clientes     Cliente[]
@@ -180,32 +180,32 @@ model Organizacao {
 }
 
 model AssinaturaSaas {
-  id              Int              @id @default(autoincrement())
-  organizacaoId   Int              @unique
-  plano           PlanoSaas
-  status          StatusAssinatura @default(TESTE)
-  inicioTeste     DateTime?
-  fimTeste        DateTime?
-  proximaCobranca DateTime?
-  valorMensal     Decimal          @db.Decimal(10, 2)
+  id                Int              @id @default(autoincrement())
+  organizacaoId     Int              @unique
+  plano             PlanoSaas
+  status            StatusAssinatura @default(TESTE)
+  inicioTeste       DateTime?
+  fimTeste          DateTime?
+  proximaCobranca   DateTime?
+  valorMensal       Decimal          @db.Decimal(10, 2)
   referenciaGateway String?
-  criadoEm        DateTime         @default(now())
-  atualizadoEm    DateTime         @updatedAt
-  organizacao     Organizacao      @relation(fields: [organizacaoId], references: [id], onDelete: Cascade)
+  criadoEm          DateTime         @default(now())
+  atualizadoEm      DateTime         @updatedAt
+  organizacao       Organizacao      @relation(fields: [organizacaoId], references: [id], onDelete: Cascade)
 }
 
 model FaturaSaas {
-  id              Int           @id @default(autoincrement())
-  organizacaoId   Int
-  descricao       String
-  valor           Decimal       @db.Decimal(10, 2)
-  status          StatusFatura  @default(PENDENTE)
-  vencimento      DateTime
-  pagoEm          DateTime?
+  id                Int          @id @default(autoincrement())
+  organizacaoId     Int
+  descricao         String
+  valor             Decimal      @db.Decimal(10, 2)
+  status            StatusFatura @default(PENDENTE)
+  vencimento        DateTime
+  pagoEm            DateTime?
   referenciaGateway String?
-  criadoEm        DateTime      @default(now())
-  atualizadoEm    DateTime      @updatedAt
-  organizacao     Organizacao   @relation(fields: [organizacaoId], references: [id], onDelete: Cascade)
+  criadoEm          DateTime     @default(now())
+  atualizadoEm      DateTime     @updatedAt
+  organizacao       Organizacao  @relation(fields: [organizacaoId], references: [id], onDelete: Cascade)
 
   @@index([organizacaoId, status])
 }

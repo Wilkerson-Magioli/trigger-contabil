@@ -188,7 +188,7 @@ O sistema possui três áreas de acesso:
 
 | E-mail | Senha | Perfil |
 |---|---|---|
-| `mateus@trigger.com` | `Mateus1268#$` | Administrador |
+| `mateus@trigger.com` | `Metropolis1268#$` | Administrador |
 | `gabriela@trigger.com` | `Gabriela1268#$` | Contador |
 | `kiko@trigger.com` | `Metropolis1268#$` | Assistente |
 | `tauana@trigger.com` | `Metropolis1268#$` | Assistente |
@@ -307,6 +307,9 @@ Consulte também [`trigger-contabil-backend/R2_SETUP.md`](trigger-contabil-backe
 | `MAIL_PASS` | Senha SMTP |
 | `MAIL_FROM` | Remetente das mensagens |
 | `ALLOW_EMAIL_IN_PRODUCTION` | Confirma explicitamente o envio em produção |
+
+> [!NOTE]
+> No ambiente oficial, o envio de e-mails está temporariamente desabilitado. A recuperação por e-mail depende da configuração de um provedor SMTP ativo.
 
 ## 🧪 Testes e verificação
 

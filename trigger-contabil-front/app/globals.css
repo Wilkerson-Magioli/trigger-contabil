@@ -26,6 +26,12 @@ body {
   html {
     zoom: 0.75;
   }
+
+  /* Compensa o zoom para a navegação fixa continuar cobrindo toda a janela. */
+  aside.fixed {
+    height: calc(100vh / 0.75) !important;
+    min-height: calc(100vh / 0.75) !important;
+  }
 }
 
 /* As telas autenticadas reservam espaço para a navegação somente no desktop. */

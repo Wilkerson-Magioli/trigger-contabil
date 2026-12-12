@@ -75,7 +75,21 @@ A aplicação adota uma arquitetura multi-tenant com banco compartilhado. Cada o
 
 ### Diagrama de arquitetura
 
-![Diagrama de arquitetura do Trigger Contábil](documentacao/diagrama-arquitetura.png)
+```mermaid
+flowchart LR
+    U[Usuários] --> F[Frontend Next.js 16<br/>Vercel]
+    F --> A[API REST Express 5<br/>Render]
+    A --> P[Prisma ORM]
+    P --> N[(PostgreSQL<br/>Neon)]
+    A --> R[(Cloudflare R2<br/>Arquivos)]
+    A --> C[Serviço de consulta de CNPJ]
+    A -. opcional .-> E[Serviço SMTP de e-mail]
+```
+
+A implantação oficial utiliza o frontend na Vercel, a API no Render e o banco PostgreSQL gerenciado pela Neon. O Cloudflare R2 armazena os arquivos enviados pelo sistema.
+
+> [!NOTE]
+> A migração de MySQL/Aiven para PostgreSQL/Neon foi concluída em 12 de dezembro de 2026. O ambiente Aiven permanece apenas como contingência temporária durante o período de estabilização e não faz parte da arquitetura oficial atual.
 
 <a name="diagramas-do-sistema"></a>
 ### 🗺️ Diagramas do sistema
@@ -103,7 +117,7 @@ Os diagramas apresentam, de forma complementar, as interações dos usuários co
 
 - Node.js, Express 5 e TypeScript
 - Prisma ORM
-- MySQL
+- PostgreSQL (Neon)
 - JWT e bcrypt
 - Zod
 - Multer
@@ -153,8 +167,9 @@ Forma de uso do **Trigger Contábil — PD2**.
 
 ### 🔗 Acesso ao sistema
 
+- **Página inicial:** <https://trigger-contabil-front.vercel.app/>
+- **Login do sistema e portal do cliente:** <https://trigger-contabil-front.vercel.app/login>
 - **Administração SaaS:** <https://trigger-contabil-front.vercel.app/admin/login>
-- **Demonstração como escritório de contabilidade Trigger Contábil:** <https://trigger-contabil-front.vercel.app/>
 
 O sistema possui três áreas de acesso:
 
@@ -194,7 +209,7 @@ O acesso à Administração SaaS não possui credenciais públicas por motivos d
 
 - Node.js 20 ou superior
 - npm
-- MySQL 8 ou serviço MySQL compatível
+- PostgreSQL 15 ou superior, local ou gerenciado
 - Git
 
 ### 1️⃣ Clonar o repositório
@@ -258,7 +273,7 @@ Não versionar arquivos `.env` nem credenciais reais.
 
 | Variável | Descrição | Exemplo local |
 |---|---|---|
-| `DATABASE_URL` | Conexão MySQL utilizada pelo Prisma | `mysql://usuario:senha@localhost:3306/trigger_contabil` |
+| `DATABASE_URL` | Conexão PostgreSQL utilizada pelo Prisma | `postgresql://usuario:senha@localhost:5432/trigger_contabil?schema=public` |
 | `JWT_SECRET` | Chave de assinatura com no mínimo 32 caracteres | Defina uma chave local segura |
 | `JWT_EXPIRES_IN` | Duração do token | `1d` |
 | `FRONTEND_URL` | Origem autorizada no CORS | `http://localhost:3001` |
@@ -331,7 +346,7 @@ A suíte utiliza **Vitest** e **Supertest** e cobre os seguintes aspectos:
 
 #### Resultado da última execução
 
-Execução realizada em **25 de novembro de 2026**:
+Execução realizada em **12 de dezembro de 2026**, após a migração para PostgreSQL/Neon:
 
 | Métrica | Resultado |
 |---|---|
@@ -340,13 +355,11 @@ Execução realizada em **25 de novembro de 2026**:
 | Testes aprovados | 43 |
 | Testes com falha | 0 |
 | Taxa de aprovação | 100% |
-| Duração | 4,36 segundos |
 | Ferramenta | Vitest 4.1.11 |
 
 ```text
 Test Files  10 passed (10)
 Tests       43 passed (43)
-Duration    4.36s
 ```
 
 ### 🖥️ Frontend
@@ -372,7 +385,7 @@ npm run build
 
 ### 🏢 Isolamento entre organizações
 
-O Trigger Contábil utiliza uma arquitetura **SaaS multi-tenant com banco de dados compartilhado**. Os registros das organizações permanecem no mesmo banco MySQL, mas as entidades operacionais possuem o campo `organizacaoId`, que identifica a qual escritório cada registro pertence.
+O Trigger Contábil utiliza uma arquitetura **SaaS multi-tenant com banco de dados compartilhado**. Os registros das organizações permanecem no mesmo banco PostgreSQL, mas as entidades operacionais possuem o campo `organizacaoId`, que identifica a qual escritório cada registro pertence.
 
 O isolamento é aplicado em diferentes camadas:
 
@@ -409,10 +422,19 @@ Além do isolamento multi-tenant, o sistema possui validação de arquivos, limi
 |---|---|
 | Frontend | Vercel |
 | Backend | Render |
-| Banco MySQL | Aiven |
+| Banco PostgreSQL | Neon |
 | Arquivos | Cloudflare R2 |
 
-O frontend e o backend são implantados separadamente. As URLs, segredos e credenciais de infraestrutura devem ser configurados diretamente nos respectivos provedores.
+O frontend e o backend são implantados separadamente. O projeto da Vercel usa `trigger-contabil-front` como diretório raiz e se comunica com a API publicada no Render. O serviço do Render usa `trigger-contabil-backend` como diretório raiz, executa as migrações Prisma com tentativas automáticas e inicia a API. As URLs, segredos e credenciais de infraestrutura devem ser configurados diretamente nos respectivos provedores.
+
+### Ambiente oficial
+
+| Recurso | Endereço |
+|---|---|
+| Sistema | <https://trigger-contabil-front.vercel.app> |
+| Login | <https://trigger-contabil-front.vercel.app/login> |
+| Administração SaaS | <https://trigger-contabil-front.vercel.app/admin/login> |
+| API | <https://trigger-contabil-backend-neon-test.onrender.com> |
 
 ## 📚 Documentação
 

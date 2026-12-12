@@ -1,17 +1,5 @@
 @import "tailwindcss";
 
-/*
- * Compensa a escala desktop de 75% também nos breakpoints responsivos,
- * reproduzindo o comportamento do projeto original com o navegador a 75%.
- */
-@theme {
-  --breakpoint-sm: 30rem;
-  --breakpoint-md: 36rem;
-  --breakpoint-lg: 48rem;
-  --breakpoint-xl: 60rem;
-  --breakpoint-2xl: 72rem;
-}
-
 :root {
   --background: #f5f7fa;
   --foreground: #111827;
@@ -31,19 +19,6 @@ body {
 
 body {
   font-family: Arial, Helvetica, sans-serif;
-}
-
-/* Mantém todo o site com a densidade visual esperada em monitores desktop. */
-@media (min-width: 1024px) {
-  html {
-    zoom: 0.75;
-  }
-
-  /* Compensa o zoom para a navegação fixa continuar cobrindo toda a janela. */
-  aside.fixed {
-    height: calc(100vh / 0.75) !important;
-    min-height: calc(100vh / 0.75) !important;
-  }
 }
 
 /* As telas autenticadas reservam espaço para a navegação somente no desktop. */

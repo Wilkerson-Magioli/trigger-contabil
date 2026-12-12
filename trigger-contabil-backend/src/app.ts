@@ -37,9 +37,18 @@ const allowedOrigins = [
   process.env.FRONTEND_URL
 ].filter(Boolean) as string[];
 
+const previewOriginPattern =
+  /^https:\/\/trigger-contabil-front-neon-test(?:-[a-z0-9-]+)?\.vercel\.app$/i;
+
 app.use(
   cors({
-    origin: allowedOrigins,
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin) || previewOriginPattern.test(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error('Origem não permitida pelo CORS.'));
+    },
     credentials: true
   })
 );

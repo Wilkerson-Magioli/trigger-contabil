@@ -21,13 +21,9 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
-/*
- * Mantém as áreas autenticadas mais compactas em monitores de desktop.
- * A regra equivale à densidade visual antes obtida com o navegador em 75%,
- * sem reduzir as páginas públicas nem interferir na experiência móvel.
- */
+/* Mantém todo o site com a densidade visual esperada em monitores desktop. */
 @media (min-width: 1024px) {
-  body:has(aside.fixed) {
+  html {
     zoom: 0.75;
   }
 }

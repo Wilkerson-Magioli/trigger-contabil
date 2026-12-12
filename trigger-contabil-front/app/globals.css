@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+/*
+ * Compensa a escala desktop de 75% também nos breakpoints responsivos,
+ * reproduzindo o comportamento do projeto original com o navegador a 75%.
+ */
+@theme {
+  --breakpoint-sm: 30rem;
+  --breakpoint-md: 36rem;
+  --breakpoint-lg: 48rem;
+  --breakpoint-xl: 60rem;
+  --breakpoint-2xl: 72rem;
+}
+
 :root {
   --background: #f5f7fa;
   --foreground: #111827;

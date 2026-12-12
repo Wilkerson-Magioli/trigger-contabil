@@ -8,6 +8,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "start": "node dist/server.js",
+    "start:render": "node scripts/start-with-migrations.js",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio"
   },

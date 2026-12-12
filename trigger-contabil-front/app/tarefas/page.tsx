@@ -425,7 +425,7 @@ export default function TarefasPage() {
           </div>
         </section>
 
-        <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           {colunas.map((coluna) => {
             const lista = tarefasPorStatus(coluna.status);
 

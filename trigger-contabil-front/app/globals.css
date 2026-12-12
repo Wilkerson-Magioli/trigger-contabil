@@ -21,6 +21,17 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+/*
+ * Mantém as áreas autenticadas mais compactas em monitores de desktop.
+ * A regra equivale à densidade visual antes obtida com o navegador em 75%,
+ * sem reduzir as páginas públicas nem interferir na experiência móvel.
+ */
+@media (min-width: 1024px) {
+  body:has(aside.fixed) {
+    zoom: 0.75;
+  }
+}
+
 /* As telas autenticadas reservam espaço para a navegação somente no desktop. */
 @media (max-width: 1023px) {
   main.ml-\[260px\] {

@@ -89,7 +89,7 @@ flowchart LR
 A implantação oficial utiliza o frontend na Vercel, a API no Render e o banco PostgreSQL gerenciado pela Neon. O Cloudflare R2 armazena os arquivos enviados pelo sistema.
 
 > [!NOTE]
-> A migração de MySQL/Aiven para PostgreSQL/Neon foi concluída em 12 de dezembro de 2026. O ambiente Aiven permanece apenas como contingência temporária durante o período de estabilização e não faz parte da arquitetura oficial atual.
+> A migração de MySQL/Aiven para PostgreSQL/Neon foi concluída em 12 de dezembro de 2026. Após a validação dos dados e a geração do backup final, o serviço MySQL da Aiven foi encerrado em 13 de dezembro de 2026.
 
 <a name="diagramas-do-sistema"></a>
 ### 🗺️ Diagramas do sistema
